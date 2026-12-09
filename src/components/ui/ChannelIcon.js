@@ -26,6 +26,20 @@ const DOMAIN_MAP = {
   'hacker news': 'news.ycombinator.com',
   producthunt: 'producthunt.com',
   'product hunt': 'producthunt.com',
+  // AI assistants (names from src/lib/channels.js)
+  chatgpt: 'chatgpt.com',
+  perplexity: 'perplexity.ai',
+  gemini: 'gemini.google.com',
+  claude: 'claude.ai',
+  copilot: 'copilot.microsoft.com',
+  grok: 'grok.com',
+  deepseek: 'deepseek.com',
+  'meta ai': 'meta.ai',
+  mistral: 'mistral.ai',
+  phind: 'phind.com',
+  poe: 'poe.com',
+  kimi: 'kimi.com',
+  qwen: 'chat.qwen.ai',
 };
 
 function resolveDomain(name = '') {

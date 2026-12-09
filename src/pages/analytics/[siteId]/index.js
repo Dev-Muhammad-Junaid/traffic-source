@@ -16,7 +16,9 @@ import ChannelIcon from '@/components/ui/ChannelIcon';
 
 const FILTER_LABELS = {
   date: 'Day',
-  channel: 'Channel',
+  channel: 'Source',
+  channel_group: 'Channel',
+  ai_assistant: 'AI assistant',
   country: 'Country',
   city: 'City',
   page: 'Page',
@@ -27,7 +29,7 @@ const FILTER_LABELS = {
   device: 'Device',
 };
 
-const GEO_FILTER_KEYS = ['channel', 'country', 'city', 'page', 'entry_page', 'exit_page', 'browser', 'os', 'device'];
+const GEO_FILTER_KEYS = ['channel', 'channel_group', 'ai_assistant', 'country', 'city', 'page', 'entry_page', 'exit_page', 'browser', 'os', 'device'];
 
 function chartHint(filters) {
   if (filters.date) {
@@ -41,6 +43,8 @@ function chartHint(filters) {
   if (filters.browser) parts.push(filters.browser);
   if (filters.os) parts.push(filters.os);
   if (filters.channel) parts.push(filters.channel);
+  if (filters.channel_group) parts.push(filters.channel_group);
+  if (filters.ai_assistant) parts.push(filters.ai_assistant);
   if (filters.page) parts.push(filters.page);
   if (parts.length) {
     return `Chart shows which days had ${parts.join(' · ')} — click a day to narrow further`;
@@ -134,6 +138,8 @@ export default function Analytics() {
   const cities = (usingDayGeo ? dayGeo.cities : data.cities) || [];
   const ips = (usingDayGeo ? dayGeo.ips : data.ips) || [];
   const sources = (usingDayGeo ? dayGeo.sources : data.sources) || [];
+  const channels = (usingDayGeo ? dayGeo.channels : data.channels) || [];
+  const aiAssistants = (usingDayGeo ? dayGeo.aiAssistants : data.aiAssistants) || [];
   const pages = (usingDayGeo ? dayGeo.pages : data.pages) || [];
   const events = eventsData?.events || [];
   // "By visitor" ranks the same events by unique visitors rather than raw hits
@@ -150,7 +156,7 @@ export default function Analytics() {
   const isUpdating = refreshing || dayLoading;
   const hasDimensionFilter = !!(
     filters.country || filters.city || filters.device || filters.browser ||
-    filters.os || filters.channel || filters.page || filters.entry_page || filters.exit_page
+    filters.os || filters.channel || filters.channel_group || filters.ai_assistant || filters.page || filters.entry_page || filters.exit_page
   );
 
   const toggleFilter = (key, value) => {
@@ -161,7 +167,8 @@ export default function Analytics() {
     }
   };
 
-  const sourceTabToFilter = { referrer: 'channel', utm_source: 'channel', utm_campaign: 'channel' };
+  const sourceTabToFilter = { channel_group: 'channel_group', referrer: 'channel', ai: 'ai_assistant', utm_campaign: 'channel' };
+  const activeSourceTab = filters.ai_assistant ? 'ai' : filters.channel_group ? 'channel_group' : filters.channel ? 'referrer' : null;
   const geoTabToFilter = { country: 'country', city: 'city' };
   const pageTabToFilter = { all: 'page', entry: 'entry_page', exit: 'exit_page' };
   const techTabToFilter = { browser: 'browser', os: 'os', device: 'device' };
@@ -232,13 +239,15 @@ export default function Analytics() {
           <div className="grid-2">
             <AnalyticsPanel
               tabs={[
-                { key: 'referrer', label: 'Channel' },
-                { key: 'utm_source', label: 'Referrer' },
+                { key: 'channel_group', label: 'Channel' },
+                { key: 'referrer', label: 'Source' },
+                { key: 'ai', label: 'AI assistants' },
                 { key: 'utm_campaign', label: 'Campaign' },
               ]}
               data={{
+                channel_group: channels,
                 referrer: sources,
-                utm_source: sources.filter(s => s.name !== 'Direct'),
+                ai: aiAssistants,
                 utm_campaign: sources.filter(s => s.name !== 'Direct'),
               }}
               valueKey="sessions"
@@ -249,9 +258,9 @@ export default function Analytics() {
                 </span>
               )}
               showPercentage
-              defaultTab="referrer"
+              defaultTab="channel_group"
               onRowClick={(row, tab) => toggleFilter(sourceTabToFilter[tab], row.name)}
-              activeFilter={{ tab: Object.keys(sourceTabToFilter).find(t => sourceTabToFilter[t] === 'channel'), value: filters.channel }}
+              activeFilter={{ tab: activeSourceTab, value: filters.ai_assistant || filters.channel_group || filters.channel }}
             />
 
             <AnalyticsPanel

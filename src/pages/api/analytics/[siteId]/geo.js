@@ -2,6 +2,7 @@ import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
 import { parseDateRange, verifySiteOwnership } from '@/lib/analytics';
 import { buildSessionFilters, buildPageViewFilters } from '@/lib/session-filters';
+import { channelSql, aiAssistantSql } from '@/lib/channels';
 
 /**
  * Lightweight breakdown for a selected day (and any other active filters).
@@ -71,6 +72,26 @@ export default withAuth(async function handler(req, res) {
         ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
       `GROUP BY name ORDER BY sessions DESC LIMIT 20`
     );
+
+    // --- Channel groups + AI assistants (AEO/GEO) ---
+    const channels = await sessQ(
+      `site_id = ? AND datetime(started_at) BETWEEN ? AND ?`,
+      [siteId, range.from, dateEnd],
+      `SELECT ${channelSql()} as name,
+        COUNT(*) as sessions,
+        COUNT(DISTINCT visitor_id) as visitors,
+        ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
+      `GROUP BY name ORDER BY sessions DESC`
+    );
+    const aiAssistants = await sessQ(
+      `site_id = ? AND datetime(started_at) BETWEEN ? AND ? AND ${aiAssistantSql()} IS NOT NULL`,
+      [siteId, range.from, dateEnd],
+      `SELECT ${aiAssistantSql()} as name,
+        COUNT(*) as sessions,
+        COUNT(DISTINCT visitor_id) as visitors,
+        ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
+      `GROUP BY name ORDER BY sessions DESC`
+    );
     const countries = await sessQ(
       `site_id = ? AND datetime(started_at) BETWEEN ? AND ? AND country IS NOT NULL AND country != ''`,
       [siteId, range.from, dateEnd],
@@ -135,6 +156,8 @@ export default withAuth(async function handler(req, res) {
     return res.status(200).json({
       date,
       sources,
+      channels,
+      aiAssistants,
       pages,
       entryPages,
       exitPages,

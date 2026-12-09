@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import { useDateRange } from '@/contexts/DateRangeContext';
 
 // `date` is intentionally excluded — day drill-down uses the light /geo endpoint
-const FILTER_KEYS = ['channel', 'country', 'city', 'page', 'entry_page', 'exit_page', 'browser', 'os', 'device'];
+const FILTER_KEYS = ['channel', 'channel_group', 'ai_assistant', 'country', 'city', 'page', 'entry_page', 'exit_page', 'browser', 'os', 'device'];
 
 export function useAnalytics(endpoint, extraParams = {}) {
   const [data, setData] = useState(null);
