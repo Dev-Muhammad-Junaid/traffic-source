@@ -17,11 +17,10 @@ export default withAgentToken(async function handler(req, res) {
   const excludeInternal = wantsExcludeInternal(req.query, site.id);
   const searchLimit = Math.min(limit, 5);
 
-  const [traffic, google, bing] = await Promise.all([
-    trafficSummary(db, site.id, { days, limit, excludeInternal }),
-    googleSearchSummary(db, site.id, { days, limit: searchLimit }),
-    bingSearchSummary(db, site.id, { days, limit: searchLimit }),
-  ]);
+  // Sequential on purpose: parallel D1 statements can fail on Workers.
+  const traffic = await trafficSummary(db, site.id, { days, limit, excludeInternal });
+  const google = await googleSearchSummary(db, site.id, { days, limit: searchLimit });
+  const bing = await bingSearchSummary(db, site.id, { days, limit: searchLimit });
 
   return res.status(200).json({
     site,

@@ -7,9 +7,8 @@ export default withAgentToken(async function handler(req, res) {
   const db = await getDb();
   const site = await loadAgentSite(db, req.agent.siteId);
   const { days, limit } = agentParams(req.query, { defaultDays: 28 });
-  const [google, bing] = await Promise.all([
-    googleSearchSummary(db, site.id, { days, limit, detail: true }),
-    bingSearchSummary(db, site.id, { days, limit, detail: true }),
-  ]);
+  // Sequential on purpose: parallel D1 statements can fail on Workers.
+  const google = await googleSearchSummary(db, site.id, { days, limit, detail: true });
+  const bing = await bingSearchSummary(db, site.id, { days, limit, detail: true });
   return res.status(200).json({ site, generated_at: new Date().toISOString(), days, google, bing });
 });
