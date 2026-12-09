@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import AgentAccess from '@/components/settings/AgentAccess';
 
 function highlightCode(code, highlightPatterns = []) {
   let html = code
@@ -343,6 +344,8 @@ export default function SiteSettings() {
             )}
           </div>
         </div>
+
+        <AgentAccess siteId={siteId} />
 
         {/* ── Danger Zone ── */}
         <div className="panel" style={{ borderColor: 'var(--danger, #e53e3e)' }}>

@@ -6,6 +6,12 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // The dashboard is private: keep every page out of search indexes.
+        // (Not blocked in robots.txt, so crawlers can still see this header and drop indexed URLs.)
+        source: '/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
         source: '/api/collect',
         headers: [
           { key: 'Access-Control-Allow-Origin', value: '*' },

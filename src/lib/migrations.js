@@ -524,6 +524,25 @@ const migrations = [
       INNER JOIN v_sessions_external s ON s.id = pv.session_id;
     `);
   },
+  // Migration 20: property kinds + read-only agent tokens. Mirrors d1/migrations/0010_kinds_agent_tokens.sql.
+  (db) => {
+    db.exec(`
+      ALTER TABLE sites ADD COLUMN kind TEXT NOT NULL DEFAULT 'website';
+      CREATE TABLE IF NOT EXISTS agent_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        site_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        token_prefix TEXT NOT NULL,
+        created_by INTEGER,
+        created_at TEXT DEFAULT (datetime('now')),
+        last_used_at TEXT,
+        revoked_at TEXT,
+        FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_agent_tokens_site ON agent_tokens(site_id);
+    `);
+  },
 ];
 
 export function runMigrations(db) {

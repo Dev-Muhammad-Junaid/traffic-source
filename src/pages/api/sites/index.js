@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
+import { normalizeSiteKind } from '@/lib/site-kinds';
 
 export default withAuth(async function handler(req, res) {
   try {
@@ -8,7 +9,7 @@ export default withAuth(async function handler(req, res) {
     if (req.method === 'GET') {
       const sites = await db
         .prepare(
-          `SELECT s.id, s.user_id, s.domain, s.name, s.created_at,
+          `SELECT s.id, s.user_id, s.domain, s.name, s.kind, s.created_at,
           (SELECT COUNT(*) FROM page_views pv WHERE pv.site_id = s.id
            AND pv.timestamp >= datetime('now', '-7 days')) as views_7d
          FROM sites s WHERE s.user_id = ? ORDER BY s.created_at DESC`
@@ -46,17 +47,21 @@ export default withAuth(async function handler(req, res) {
 
     if (req.method === 'POST') {
       const { domain, name } = req.body;
+      const kind = normalizeSiteKind(req.body.kind);
 
       if (!domain || !name) {
         return res.status(400).json({ error: 'Domain and name are required' });
+      }
+      if (!kind) {
+        return res.status(400).json({ error: 'Unknown site kind' });
       }
 
       const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/\/+$/, '').toLowerCase();
 
       try {
         const result = await db
-          .prepare('INSERT INTO sites (user_id, domain, name) VALUES (?, ?, ?)')
-          .run(req.user.userId, cleanDomain, name);
+          .prepare('INSERT INTO sites (user_id, domain, name, kind) VALUES (?, ?, ?, ?)')
+          .run(req.user.userId, cleanDomain, name, kind);
 
         const site = await db.prepare('SELECT * FROM sites WHERE id = ?').get(result.lastInsertRowid);
 
