@@ -305,6 +305,21 @@ On any site → **Search Console** tab → pick the matching property → backfi
 | VPS / Railway | `setInterval` in `instrumentation.js` (hourly) |
 | Cloudflare | `waitUntil` on link + `/api/cron/gsc-sync` (configure hourly cron) |
 
+## Google Analytics 4
+
+GA4 data syncs daily into D1 next to your own tracking: sessions, users, new users, pageviews, engagement rate, key events, channels, source/medium (with AI assistants picked out), pages and landing pages, for the last 90 days.
+
+GA4 uses the same Google Cloud OAuth client as Search Console and the same redirect URI, but its **own Google connection**, so the account that owns GA4 can differ from the one that owns Search Console.
+
+### One-time setup
+
+1. In the same Google Cloud project, enable the [Google Analytics Data API](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com) and the [Google Analytics Admin API](https://console.cloud.google.com/apis/library/analyticsadmin.googleapis.com).
+2. On the [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent), add the scope `.../auth/analytics.readonly`, and add the GA4 owner's Google account under **Test users** if the app is in testing.
+3. **Settings → Integrations → Google Analytics 4 → Connect Google Analytics**, and choose the account that owns your properties.
+4. Open a site → **GA4** → pick its property. A 90-day backfill starts in the background.
+
+On Cloudflare the daily sync runs from the `45 5 * * *` cron trigger (add it to `triggers.crons` in `wrangler.jsonc`; see `wrangler.jsonc.example`). **Resync all sites** in the header also syncs GA4. Agents read it from `GET /api/agent/ga4`.
+
 ## Channels and AI-assistant traffic (AEO / GEO)
 
 Every session is grouped into a channel: **AI assistants**, Organic search, Social, Email, Paid, Referral, Other campaigns or Direct. The rules live in [`src/lib/channels.js`](src/lib/channels.js) and run as SQL, so they apply to all historical data.
@@ -326,7 +341,8 @@ Give an AI agent (for example a Claude Managed Agent) read access to one site's 
 | Endpoint | Returns |
 |----------|---------|
 | `GET /api/agent` | The token's site, which data sources are linked, and the endpoint list |
-| `GET /api/agent/summary?days=7&limit=10` | Visitors, sessions, pageviews, bounce rate and duration vs the previous period; daily series; top and entry pages; channels, AI-assistant traffic, sources, referrers, campaigns; countries, devices; events; conversions; a compact Search Console and Bing summary |
+| `GET /api/agent/summary?days=7&limit=10` | Visitors, sessions, pageviews, bounce rate and duration vs the previous period; daily series; top and entry pages; channels, AI-assistant traffic, sources, referrers, campaigns; countries, devices; events; conversions; compact Search Console, Bing and GA4 summaries |
+| `GET /api/agent/ga4?days=28&limit=25` | GA4 totals vs the previous period, channels, source/medium, AI-assistant sessions, top and landing pages, daily series |
 | `GET /api/agent/search?days=28&limit=25` | Search Console totals, top queries and pages, opportunities (positions 4–20), winners, losers, countries, devices; Bing totals, queries, pages, crawl history |
 
 `days` is 1–90, `limit` is 1–50. `exclude_internal=1` drops internal/QA traffic the same way the dashboard does.

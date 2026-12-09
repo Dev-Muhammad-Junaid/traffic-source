@@ -24,6 +24,8 @@ const CRON_ROUTES = {
 	"0 */6 * * *": "/api/cron/gsc-sync",
 	// Bing keyword and page stats refresh weekly. A daily pull is enough.
 	"15 4 * * *": "/api/cron/bing-sync",
+	// Google Analytics 4 daily reports. GA4 finishes processing a day within ~24h.
+	"45 5 * * *": "/api/cron/ga4-sync",
 };
 
 export default {

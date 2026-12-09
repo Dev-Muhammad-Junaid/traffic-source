@@ -47,14 +47,14 @@ export function getRedirectUri(req) {
 
 // ───── OAuth flow ─────
 
-export function buildAuthUrl({ clientId, redirectUri, state }) {
+export function buildAuthUrl({ clientId, redirectUri, state, scope = SCOPES, prompt = 'consent' }) {
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: SCOPES,
+    scope,
     access_type: 'offline',
-    prompt: 'consent',
+    prompt,
     state,
   });
   return `${AUTH_URL}?${params.toString()}`;

@@ -2,13 +2,21 @@
 // Copy to wrangler.jsonc and fill in your values: cp wrangler.jsonc.example wrangler.jsonc
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"main": ".open-next/worker.js",
 	"name": "traffic-source",
 	"compatibility_date": "2026-05-20",
 	"compatibility_flags": [
 		"nodejs_compat",
 		"global_fetch_strictly_public"
 	],
+	"main": "worker-entry.js",
+	"triggers": {
+		// Must match CRON_ROUTES in worker-entry.js.
+		"crons": [
+			"0 */6 * * *",   // Search Console
+			"15 4 * * *",    // Bing Webmaster
+			"45 5 * * *"     // Google Analytics 4
+		]
+	},
 	"vars": {
 		"DATABASE_DRIVER": "d1",
 		"NEXT_PUBLIC_APP_URL": "https://analytics.example.com",

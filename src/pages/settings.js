@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BingIntegration from '@/components/settings/BingIntegration';
+import Ga4Integration from '@/components/settings/Ga4Integration';
 import { useAuth } from '@/contexts/AuthContext';
 
 export default function Settings() {
@@ -63,6 +64,7 @@ export default function Settings() {
               {tab === 'integrations' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
                   <GscIntegration />
+                  <Ga4Integration />
                   <BingIntegration />
                 </div>
               )}
@@ -177,7 +179,7 @@ function GscIntegration() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('error')) setErr(decodeURIComponent(params.get('error')));
-    if (params.get('connected')) setMsg('Google account connected.');
+    if (params.get('connected') === '1') setMsg('Google account connected.');
   }, []);
 
   const startConnect = async () => {

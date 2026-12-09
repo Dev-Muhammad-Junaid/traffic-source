@@ -63,6 +63,12 @@ export default function DashboardLayout({ children, siteId, siteName, siteDomain
                     Search Console
                   </Link>
                   <Link
+                    href={`/analytics/${siteId}/ga4`}
+                    className={`app-nav-link ${path.includes('/ga4') ? 'active' : ''}`}
+                  >
+                    GA4
+                  </Link>
+                  <Link
                     href={`/analytics/${siteId}/bing`}
                     className={`app-nav-link ${path.includes('/bing') ? 'active' : ''}`}
                   >
@@ -155,6 +161,7 @@ function ResyncAllSites() {
     const calls = await Promise.all([
       fetch('/api/settings/integrations/gsc/sync-all', { method: 'POST' }),
       fetch('/api/settings/integrations/bing/sync-all', { method: 'POST' }),
+      fetch('/api/settings/integrations/ga4/sync-all', { method: 'POST' }),
     ]);
     const bodies = await Promise.all(calls.map((res) => res.json().catch(() => ({}))));
     const started = bodies.filter((body, i) => calls[i].ok).map((body) => body.message).filter(Boolean);

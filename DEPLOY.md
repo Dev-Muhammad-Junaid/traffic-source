@@ -95,6 +95,7 @@ In **Cloudflare dashboard → Workers → traffic-source → Triggers → Cron T
 | Hourly | `https://YOUR_DOMAIN/api/cron/aggregate` | same |
 | Hourly | `https://YOUR_DOMAIN/api/cron/gsc-sync` | same |
 | Hourly | `https://YOUR_DOMAIN/api/cron/backup` | same |
+| Daily | `https://YOUR_DOMAIN/api/cron/ga4-sync` | same (built in: `45 5 * * *` in `worker-entry.js`) |
 
 GSC backfill runs when you link a property (via `waitUntil` on Workers). Hourly `gsc-sync` keeps data updated after the first sync.
 
