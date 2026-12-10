@@ -1,8 +1,10 @@
 import Stripe from 'stripe';
 import { getDb } from './db';
+import { openStripeKey, upgradePlainStripeKeys } from './stripe-key';
 
 export async function syncStripePayments() {
   const db = await getDb();
+  await upgradePlainStripeKeys(db);
 
   const sites = await db
     .prepare('SELECT id, stripe_secret_key FROM sites WHERE stripe_secret_key IS NOT NULL')
@@ -14,7 +16,12 @@ export async function syncStripePayments() {
   let totalRefunds = 0;
 
   for (const site of sites) {
-    const stripe = new Stripe(site.stripe_secret_key);
+    const secretKey = openStripeKey(site.stripe_secret_key);
+    if (!secretKey) {
+      console.error(`[stripe-sync] site ${site.id}: the saved Stripe key can't be read (encryption key changed?); skipping`);
+      continue;
+    }
+    const stripe = new Stripe(secretKey);
     const since = Math.floor(Date.now() / 1000) - 86400;
 
     try {

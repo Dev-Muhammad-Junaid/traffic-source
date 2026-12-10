@@ -120,7 +120,31 @@ export default function SiteSettings() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setStripeSecretKey(data.site.stripe_secret_key || '');
+      setSite(data.site);
       setStripeMessage('Stripe key saved');
+    } catch (err) {
+      setStripeError(err.message);
+    } finally {
+      setStripeSaving(false);
+    }
+  };
+
+  const handleRemoveStripe = async () => {
+    if (!confirm('Remove the Stripe key? Payments stop syncing; conversions already counted stay.')) return;
+    setStripeSaving(true);
+    setStripeMessage('');
+    setStripeError('');
+    try {
+      const res = await fetch(`/api/sites/${siteId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stripe_secret_key: '' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setStripeSecretKey('');
+      setSite(data.site);
+      setStripeMessage('Stripe key removed');
     } catch (err) {
       setStripeError(err.message);
     } finally {
@@ -251,7 +275,7 @@ export default function SiteSettings() {
           id="revenue"
           number={num('Revenue')}
           title="Stripe"
-          description="Your Stripe secret key, from Developers → API keys. Use a restricted key with read access to payments; it is only used to read them and never shown again in full."
+          description="Your Stripe secret key, from Developers → API keys. Use a restricted key with read access to payments. It is stored encrypted, only used to read payments, and never shown again in full."
         >
           <Notice>{stripeMessage}</Notice>
           <Notice kind="error">{stripeError}</Notice>
@@ -263,6 +287,11 @@ export default function SiteSettings() {
             <button type="submit" className="btn btn-primary" disabled={stripeSaving}>
               {stripeSaving ? 'Saving…' : 'Save key'}
             </button>
+            {site.stripe_secret_key && (
+              <button type="button" className="btn btn-secondary" onClick={handleRemoveStripe} disabled={stripeSaving}>
+                Remove
+              </button>
+            )}
           </form>
         </SettingsSection>
         </>)}
