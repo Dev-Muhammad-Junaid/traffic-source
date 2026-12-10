@@ -621,6 +621,20 @@ const migrations = [
         CREATE INDEX IF NOT EXISTS idx_ga4_landing_site_date ON ga4_daily_landing_pages(site_id, date);
     `);
   },
+  // Migration 22: outbound API limits per provider. Mirrors d1/migrations/0012_provider_limits.sql.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS provider_limits (
+        provider TEXT PRIMARY KEY,
+        day TEXT,
+        calls INTEGER DEFAULT 0,
+        cooldown_until TEXT,
+        last_status INTEGER,
+        last_error TEXT,
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+  },
 ];
 
 export function runMigrations(db) {

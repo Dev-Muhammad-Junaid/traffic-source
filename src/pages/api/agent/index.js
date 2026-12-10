@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/db';
 import { withAgentToken } from '@/lib/withAgentToken';
-import { loadAgentSite, MAX_DAYS, MAX_LIMIT } from '@/lib/agent-data';
+import { loadAgentSite, MAX_DAYS, MAX_LIMIT, AGENT_FILTER_KEYS } from '@/lib/agent-data';
+import { listProviderStates } from '@/lib/rate-limit';
 
 /** GET /api/agent — which site this token reads, and the endpoints it can call. */
 export default withAgentToken(async function handler(req, res) {
@@ -18,10 +19,16 @@ export default withAgentToken(async function handler(req, res) {
       google_analytics_4: ga4 ? { linked: true, ...ga4 } : { linked: false },
     },
     endpoints: {
-      '/api/agent/summary': `Traffic, pages, channels, AI assistants, sources, events, conversions, and compact Search Console, Bing and GA4 summaries. Params: days (1-${MAX_DAYS}, default 7), limit (1-${MAX_LIMIT}, default 10), exclude_internal (0/1).`,
+      '/api/agent/summary': `Traffic, pages, channels, AI assistants, sources, events, conversions, and compact Search Console, Bing and GA4 summaries. Params: days (1-${MAX_DAYS}, default 7) or from/to, limit (1-${MAX_LIMIT}, default 10), exclude_internal (0/1), and any session filter.`,
       '/api/agent/search': `Search Console and Bing detail: queries, pages, opportunities, winners, losers, countries, devices, crawl. Params: days (default 28), limit.`,
       '/api/agent/ga4': `Google Analytics 4: totals vs previous period, channels, sources, AI-assistant sessions, top and landing pages, daily series. Params: days (default 28), limit.`,
     },
+    filters: {
+      dates: 'from=YYYY-MM-DD&to=YYYY-MM-DD (or days=N); the previous period is the same length right before',
+      session: AGENT_FILTER_KEYS.concat('page'),
+      note: 'Session filters apply to tracker data only; Search Console, Bing and GA4 come from those platforms.',
+    },
+    limits: (await listProviderStates()).map(({ provider, calls, daily_cap, cooldown_until }) => ({ provider, calls_today: calls, daily_cap, cooldown_until })),
     read_only: true,
   });
 });

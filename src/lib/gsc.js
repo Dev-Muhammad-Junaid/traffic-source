@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { encrypt, decrypt } from './crypto';
+import { fetchWithLimits } from './rate-limit';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -81,7 +82,7 @@ export async function exchangeCodeForTokens({ code, redirectUri }) {
 export async function refreshAccessToken(refreshToken) {
   const { clientId, clientSecret } = await getGscCredentials();
   if (!clientId || !clientSecret) throw new Error('GSC not configured');
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetchWithLimits('google_oauth', TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -108,7 +109,7 @@ export async function fetchUserEmail(accessToken) {
 // ───── Search Console API ─────
 
 export async function listGscProperties(accessToken) {
-  const res = await fetch('https://searchconsole.googleapis.com/webmasters/v3/sites', {
+  const res = await fetchWithLimits('gsc', 'https://searchconsole.googleapis.com/webmasters/v3/sites', {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) throw new Error(`List sites failed: ${await res.text()}`);
@@ -120,12 +121,12 @@ export async function querySearchAnalytics({ accessToken, property, startDate, e
   const url = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/searchAnalytics/query`;
   const body = { startDate, endDate, dimensions, rowLimit, dataState: 'final' };
   if (dimensionFilterGroups) body.dimensionFilterGroups = dimensionFilterGroups;
-  const res = await fetch(url, {
+  const res = await fetchWithLimits('gsc', url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`Search Analytics failed: ${await res.text()}`);
+  if (!res.ok) throw new Error(`Search Analytics failed: ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
   return data.rows || [];
 }
