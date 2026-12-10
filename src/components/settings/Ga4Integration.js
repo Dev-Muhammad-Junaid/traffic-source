@@ -52,7 +52,7 @@ export default function Ga4Integration() {
       )}
       {status.configured && status.connected && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, flexWrap: 'wrap' }}>
-          <span style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Connected</span>
+          <span className="sp-meta sp-status-ok">Connected</span>
           <span style={{ color: 'var(--text-muted)' }}>{status.email}</span>
           <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={disconnect}>Disconnect</button>
         </div>

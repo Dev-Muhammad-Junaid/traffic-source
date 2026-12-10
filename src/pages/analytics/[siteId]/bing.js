@@ -61,7 +61,7 @@ export default function BingPage() {
       <Head><title>{pageTitle('Bing', data.site?.name)}</title></Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
-        {note && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 16 }}>{note}</div>}
+        {note && <div className="sp-notice" role="status" style={{ marginBottom: 16 }}>{note}</div>}
         {!data.configured && <NeedsKey />}
         {data.configured && !data.linked && <LinkPanel data={data} onLink={link} />}
         {data.configured && data.linked && (

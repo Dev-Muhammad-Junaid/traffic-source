@@ -57,7 +57,7 @@ export default function Ga4Page() {
       <Head><title>{pageTitle('Google Analytics', data.site?.name)}</title></Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
-        {note && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 16 }}>{note}</div>}
+        {note && <div className="sp-notice" role="status" style={{ marginBottom: 16 }}>{note}</div>}
         {!data.connected && <NotConnected />}
         {data.connected && !data.linked && <PropertyPicker siteId={siteId} email={data.email} onLinked={load} />}
         {data.connected && data.linked && <Dashboard data={data} onSync={syncNow} onUnlink={unlink} syncing={syncing} />}
