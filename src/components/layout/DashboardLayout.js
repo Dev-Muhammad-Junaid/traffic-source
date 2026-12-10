@@ -28,7 +28,8 @@ const TABS = [
   { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true, kinds: WEB },
   { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true, kinds: WEB },
   { key: 'gsc', label: 'Search Console', href: '/gsc', kinds: WEB },
-  { key: 'ga4', label: 'Google Analytics', href: '/ga4', kinds: WEB },
+  // Cal.com's Google Analytics app and the Chrome Web Store both report to a GA4 property.
+  { key: 'ga4', label: 'Google Analytics', href: '/ga4', kinds: ['website', 'cal_link', 'chrome_extension'] },
   { key: 'bing', label: 'Bing', href: '/bing', kinds: WEB },
   { key: 'settings', label: 'Settings', href: '/settings', noDates: true },
 ];

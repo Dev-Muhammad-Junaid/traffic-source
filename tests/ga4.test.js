@@ -330,3 +330,13 @@ describe('GA4 routes and agent API', () => {
     expect(res.body.ga4).toEqual({ linked: false });
   });
 });
+
+describe('GA4 property suggestion per product kind', () => {
+  it('matches websites, Cal.com links and Chrome extensions', async () => {
+    const { ga4MatchToken } = await import('@/lib/ga4');
+    expect(ga4MatchToken({ kind: 'website', domain: 'www.snapdownapp.com' })).toBe('snapdownapp');
+    expect(ga4MatchToken({ kind: 'cal_link', domain: 'cal.com/mjunaid/30min' })).toBe('mjunaid');
+    expect(ga4MatchToken({ kind: 'chrome_extension', domain: 'chromewebstore.google.com/detail/distract/bbaaefjcbeebkkdidmcgnfkjllclmoba' })).toBe('bbaaefjcbeebkkdidmcgnfkjllclmoba');
+    expect(ga4MatchToken({ kind: 'chrome_extension', domain: 'chromewebstore.google.com/detail/tabsnooze' })).toBe('chromewebstore');
+  });
+});
