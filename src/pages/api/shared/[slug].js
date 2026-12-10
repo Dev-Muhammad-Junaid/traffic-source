@@ -68,7 +68,7 @@ export default async function handler(req, res) {
   // Time series
   let timeSeries;
   if (req.query.period === '24h') {
-    timeSeries = db
+    timeSeries = await db
       .prepare(
         `SELECT strftime('%Y-%m-%d %H:00', timestamp) as date,
                 COUNT(*) as page_views,
@@ -79,7 +79,7 @@ export default async function handler(req, res) {
       )
       .all(siteId);
   } else {
-    timeSeries = db
+    timeSeries = await db
       .prepare(
         `SELECT date, visitors, sessions, page_views
          FROM daily_stats

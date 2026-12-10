@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SettingsSection, { Notice } from './SettingsSection';
 
 export default function BingIntegration() {
   const [state, setState] = useState(null);
@@ -43,18 +44,16 @@ export default function BingIntegration() {
     load();
   };
 
-  if (!state) return <div className="loading-inline"><div className="loading-spinner" /></div>;
+  if (!state) return <SettingsSection number="03 / Bing" title="Bing Webmaster"><div className="loading-inline"><div className="loading-spinner" /></div></SettingsSection>;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-      <div>
-        <h3 style={{ margin: 0, fontSize: 16 }}>Bing Webmaster</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Clicks, impressions, queries, pages, and crawl stats from Bing. Generate a key in Bing Webmaster Tools → Settings → API Access. One key covers every verified site on that account.
-        </p>
-      </div>
-      {msg && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13 }}>{msg}</div>}
-      {err && <div className="auth-error">{err}</div>}
+    <SettingsSection
+      number="03 / Bing"
+      title="Bing Webmaster"
+      description={<>Clicks, impressions, queries, pages, and crawl stats from Bing. Generate a key in Bing Webmaster Tools → Settings → API Access. One key covers every verified site on that account.</>}
+    >
+      <Notice>{msg}</Notice>
+      <Notice kind="error">{err}</Notice>
       {state.configured && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 13 }}>
           <span style={{ color: 'var(--success)', fontWeight: 600 }}>Key saved</span>
@@ -69,6 +68,6 @@ export default function BingIntegration() {
         </div>
         <button type="submit" className="btn btn-primary" disabled={saving || !apiKey}>{saving ? 'Checking…' : state.configured ? 'Update key' : 'Save key'}</button>
       </form>
-    </div>
+    </SettingsSection>
   );
 }

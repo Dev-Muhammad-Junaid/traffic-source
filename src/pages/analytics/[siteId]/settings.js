@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import AgentAccess from '@/components/settings/AgentAccess';
+import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
 import { SITE_KINDS } from '@/lib/site-kinds';
 import { invalidateSites } from '@/hooks/useSites';
 import { pageTitle } from '@/lib/brand';
@@ -206,169 +207,107 @@ export default function SiteSettings() {
       <Head>
         <title>{pageTitle('Settings', site.name)}</title>
       </Head>
-      <DashboardLayout siteId={siteId} siteName={site.name} siteDomain={site.domain}>
-        <h2 className="page-title">Product settings</h2>
-
+      <DashboardLayout siteId={siteId} siteName={site.name} siteDomain={site.domain} flush>
         <ProductDetails site={site} onSaved={(next) => setSite(next)} />
 
-        {/* ── Tracking Snippet ── */}
-        <div className="panel" style={{ marginBottom: 20 }}>
-          <div className="panel-header">
-            <div className="panel-tabs">
-              <button className="panel-tab active">Tracking Code</button>
-            </div>
-          </div>
-          <div className="panel-body" style={{ padding: 20 }}>
-            {snippetData ? (
-              <>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
-                  Add this snippet to your website&apos;s HTML, before the closing &lt;/head&gt; tag:
-                </p>
-                <CodeBlock
-                  code={snippetData.trackingSnippet}
-                  onCopy={() => copyToClipboard(snippetData.trackingSnippet)}
-                />
+        <SettingsSection
+          number="02 / Tracking"
+          title="Tracking code"
+          description="Add the snippet before the closing </head> tag. For Stripe, pass the two tracking cookies as checkout metadata; payments then sync on their own, no webhook needed."
+        >
+          {snippetData ? (
+            <>
+              <h3>Snippet</h3>
+              <CodeBlock code={snippetData.trackingSnippet} onCopy={() => copyToClipboard(snippetData.trackingSnippet)} />
+              <h3>Stripe checkout</h3>
+              <CodeBlock
+                code={snippetData.stripeSnippet}
+                onCopy={() => copyToClipboard(snippetData.stripeSnippet)}
+                highlightPatterns={['metadata', 'ts_visitor_id', 'ts_session_id']}
+              />
+            </>
+          ) : (
+            <p>Could not load the snippet.</p>
+          )}
+        </SettingsSection>
 
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 16 }}>
-                  For Stripe conversion tracking, pass the tracking cookies as metadata in your checkout:
-                </p>
-                <CodeBlock
-                  code={snippetData.stripeSnippet}
-                  onCopy={() => copyToClipboard(snippetData.stripeSnippet)}
-                  highlightPatterns={['metadata', 'ts_visitor_id', 'ts_session_id']}
-                />
-                <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 8 }}>
-                  Traffic Source will automatically sync payments from Stripe. No webhook setup needed.
-                </p>
-              </>
-            ) : (
-              <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Could not load snippet data.</p>
-            )}
-          </div>
-        </div>
-
-        {/* ── Stripe Settings ── */}
-        <div className="panel" style={{ marginBottom: 20 }}>
-          <div className="panel-header">
-            <div className="panel-tabs">
-              <button className="panel-tab active">Stripe</button>
+        <SettingsSection
+          number="03 / Revenue"
+          title="Stripe"
+          description="Your Stripe secret key, from Developers → API keys. It is stored encrypted and only used to read payments."
+        >
+          <Notice>{stripeMessage}</Notice>
+          <Notice kind="error">{stripeError}</Notice>
+          <form onSubmit={handleSaveStripe} className="sp-field-row">
+            <div className="form-group">
+              <label htmlFor="st-key">Stripe secret key</label>
+              <input id="st-key" type="password" value={stripeSecretKey} onChange={(e) => setStripeSecretKey(e.target.value)} placeholder="sk_live_..." />
             </div>
+            <button type="submit" className="btn btn-primary" disabled={stripeSaving}>
+              {stripeSaving ? 'Saving…' : 'Save key'}
+            </button>
+          </form>
+        </SettingsSection>
+
+        <SettingsSection
+          number="04 / Sharing"
+          title="Public dashboard"
+          description="A read-only page anyone with the link can open, without signing in. Revenue and conversions stay private."
+        >
+          <Notice>{shareMessage}</Notice>
+          <Notice kind="error">{shareError}</Notice>
+          <div className="sp-row-actions">
+            <button
+              className={`btn ${isPublic ? 'btn-secondary' : 'btn-primary'}`}
+              onClick={() => handleTogglePublic(!isPublic)}
+              disabled={shareSaving}
+            >
+              {shareSaving ? 'Saving…' : isPublic ? 'Turn sharing off' : 'Turn sharing on'}
+            </button>
+            <span className="sp-meta sp-muted">{isPublic ? 'Public: anyone with the link' : 'Private'}</span>
           </div>
-          <div className="panel-body" style={{ padding: 20 }}>
-            {stripeMessage && (
-              <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 12 }}>
-                {stripeMessage}
+          {isPublic && (
+            <>
+              <h3>Public link</h3>
+              <div className="sp-copyline">
+                <code>{typeof window !== 'undefined' ? `${window.location.origin}/shared/${publicSlug}` : `/shared/${publicSlug}`}</code>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={copyShareUrl}>
+                  {shareCopied ? 'Copied' : 'Copy'}
+                </button>
               </div>
-            )}
-            {stripeError && <div className="auth-error">{stripeError}</div>}
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-              Enter your Stripe Secret Key. You can find it in your Stripe Dashboard under Developers &gt; API keys.
-              Traffic Source will automatically sync your payments &mdash; no webhook setup required.
-            </p>
-            <form onSubmit={handleSaveStripe} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="form-group">
-                <label>Stripe Secret Key</label>
-                <input
-                  type="password"
-                  value={stripeSecretKey}
-                  onChange={(e) => setStripeSecretKey(e.target.value)}
-                  placeholder="sk_live_..."
-                />
-              </div>
-              <button type="submit" className="btn btn-primary" disabled={stripeSaving} style={{ alignSelf: 'flex-start' }}>
-                {stripeSaving ? 'Saving...' : 'Save Key'}
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* ── Public Sharing ── */}
-        <div className="panel" style={{ marginBottom: 20 }}>
-          <div className="panel-header">
-            <div className="panel-tabs">
-              <button className="panel-tab active">Public Analytics</button>
-            </div>
-          </div>
-          <div className="panel-body" style={{ padding: 20 }}>
-            {shareMessage && (
-              <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 12 }}>
-                {shareMessage}
-              </div>
-            )}
-            {shareError && <div className="auth-error" style={{ marginBottom: 12 }}>{shareError}</div>}
-
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-              Share your analytics publicly with a unique URL. Visitors can view traffic stats without needing to log in. Revenue and conversion data is not included.
-            </p>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <button
-                className={`btn ${isPublic ? 'btn-danger' : 'btn-primary'}`}
-                onClick={() => handleTogglePublic(!isPublic)}
-                disabled={shareSaving}
-                style={{ minWidth: 140 }}
-              >
-                {shareSaving ? 'Saving...' : isPublic ? 'Disable Sharing' : 'Enable Sharing'}
-              </button>
-              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                {isPublic ? 'Anyone with the link can view analytics.' : 'Analytics are private.'}
-              </span>
-            </div>
-
-            {isPublic && (
-              <>
-                <div style={{ padding: 12, background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, marginBottom: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
-                    Public URL
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <code style={{ flex: 1, padding: '8px 12px', background: 'var(--bg-card)', border: '1px solid var(--border-light)', borderRadius: 6, fontSize: 13, overflow: 'auto', color: 'var(--text)' }}>
-                      {typeof window !== 'undefined' ? `${window.location.origin}/shared/${publicSlug}` : `/shared/${publicSlug}`}
-                    </code>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={copyShareUrl}>
-                      {shareCopied ? 'Copied!' : 'Copy'}
-                    </button>
-                  </div>
+              <form onSubmit={handleUpdateSlug} className="sp-field-row">
+                <div className="form-group">
+                  <label htmlFor="sh-slug">Custom slug</label>
+                  <input
+                    id="sh-slug"
+                    type="text"
+                    value={publicSlug}
+                    onChange={(e) => setPublicSlug(e.target.value.replace(/[^a-z0-9-]/gi, '').toLowerCase())}
+                    placeholder="my-site-analytics"
+                  />
                 </div>
-
-                <form onSubmit={handleUpdateSlug} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                    <label>Custom Slug</label>
-                    <input
-                      type="text"
-                      value={publicSlug}
-                      onChange={(e) => setPublicSlug(e.target.value.replace(/[^a-z0-9-]/gi, '').toLowerCase())}
-                      placeholder="my-site-analytics"
-                    />
-                  </div>
-                  <button type="submit" className="btn btn-secondary" disabled={shareSaving} style={{ height: 38 }}>
-                    {shareSaving ? 'Saving...' : 'Update Slug'}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
+                <button type="submit" className="btn btn-secondary" disabled={shareSaving}>
+                  {shareSaving ? 'Saving…' : 'Update slug'}
+                </button>
+              </form>
+            </>
+          )}
+        </SettingsSection>
 
         <AgentAccess siteId={siteId} />
 
-        {/* ── Danger Zone ── */}
-        <div className="panel" style={{ borderColor: 'var(--danger, #e53e3e)' }}>
-          <div className="panel-header">
-            <div className="panel-tabs">
-              <button className="panel-tab active" style={{ color: 'var(--danger, #e53e3e)' }}>Danger Zone</button>
-            </div>
-          </div>
-          <div className="panel-body" style={{ padding: 20 }}>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 16 }}>
-              Permanently delete <strong>{site.name}</strong> and all its analytics data. This action cannot be undone.
-            </p>
+        <SettingsSection
+          number="06 / Danger"
+          title="Delete product"
+          tone="danger"
+          description="Removes the product and every visit, event, sync and token that belongs to it. This cannot be undone."
+        >
+          <div className="sp-row-actions">
             <button className="btn btn-danger" onClick={handleDelete}>
-              Delete Site
+              Delete {site.name}
             </button>
           </div>
-        </div>
-
+        </SettingsSection>
       </DashboardLayout>
     </>
   );
@@ -401,18 +340,17 @@ function ProductDetails({ site, onSaved }) {
   };
 
   return (
-    <div className="panel" style={{ marginBottom: 20 }}>
-      <div className="panel-header">
-        <div className="panel-tabs">
-          <button className="panel-tab active">Product</button>
-        </div>
-      </div>
-      <form className="panel-body" style={{ padding: 20, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={save}>
-        <div className="form-group" style={{ flex: '1 1 240px' }}>
+    <SettingsSection
+      number="01 / Product"
+      title="Name and kind"
+      description="Kind decides how the portfolio groups this product: website, Chrome extension, Cal.com link, iOS or Android app."
+    >
+      <form className="sp-field-row" onSubmit={save}>
+        <div className="form-group">
           <label htmlFor="pd-name">Name</label>
           <input id="pd-name" value={name} onChange={(e) => setName(e.target.value)} required />
         </div>
-        <div className="form-group" style={{ flex: '1 1 200px' }}>
+        <div className="form-group">
           <label htmlFor="pd-kind">Kind</label>
           <select id="pd-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
             {Object.entries(SITE_KINDS).map(([k, label]) => (
@@ -423,9 +361,9 @@ function ProductDetails({ site, onSaved }) {
         <button type="submit" className="btn btn-primary" disabled={!changed || state.busy}>
           {state.busy ? 'Saving…' : 'Save'}
         </button>
-        {state.message && <span className="sp-meta sp-up" role="status">{state.message}</span>}
-        {state.error && <span className="auth-error">{state.error}</span>}
       </form>
-    </div>
+      <Notice>{state.message}</Notice>
+      <Notice kind="error">{state.error}</Notice>
+    </SettingsSection>
   );
 }
