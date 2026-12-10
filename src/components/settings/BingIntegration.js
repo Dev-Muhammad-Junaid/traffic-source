@@ -56,7 +56,7 @@ export default function BingIntegration() {
       <Notice kind="error">{err}</Notice>
       {state.configured && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', fontSize: 13 }}>
-          <span style={{ color: 'var(--success)', fontWeight: 600 }}>Key saved</span>
+          <span className="sp-meta sp-status-ok">Key saved</span>
           <span style={{ color: 'var(--text-muted)' }}>{state.masked}</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={remove}>Remove</button>
         </div>

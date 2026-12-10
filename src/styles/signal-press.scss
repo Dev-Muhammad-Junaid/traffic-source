@@ -1357,3 +1357,42 @@ html[data-theme='dark'] {
     text-transform: uppercase;
 }
 
+
+// ───── Status lines (saved, connected, configured) ─────
+.sp-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    font-size: 14px;
+    color: var(--ink-muted-strong);
+    > .btn {
+        margin-left: auto;
+    }
+}
+.sp-status-ok,
+.sp-status-bad,
+.sp-status-wait {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    white-space: nowrap;
+    &::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--up);
+        flex-shrink: 0;
+    }
+}
+.sp-status-bad::before {
+    background: var(--down);
+}
+.sp-status-wait::before {
+    background: var(--swatch-overclock);
+}

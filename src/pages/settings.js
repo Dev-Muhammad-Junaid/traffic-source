@@ -273,8 +273,8 @@ function GscIntegration() {
       </div>
 
       {state.configured && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: 'var(--success-light)', borderRadius: 'var(--radius)', fontSize: 13 }}>
-          <span style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Credentials saved</span>
+        <div className="sp-status">
+          <span className="sp-meta sp-status-ok">Credentials saved</span>
           <span style={{ color: 'var(--text-muted)' }}>Client ID: {state.clientIdMasked}</span>
           <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={remove}>Remove</button>
         </div>
@@ -307,7 +307,7 @@ function GscIntegration() {
         {state.configured && conn?.connected && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, flexWrap: 'wrap' }}>
-              <span style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Connected</span>
+              <span className="sp-meta sp-status-ok">Connected</span>
               <span style={{ color: 'var(--text-muted)' }}>{conn.email}</span>
               <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={disconnectGoogle}>Disconnect</button>
             </div>
@@ -534,8 +534,8 @@ function BackupSettings() {
       <Notice kind="error">{err}</Notice>
 
       {isConfigured && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: 'var(--success-light)', borderRadius: 'var(--radius)', fontSize: 13 }}>
-          <span style={{ color: 'var(--success)', fontWeight: 600 }}>Configured</span>
+        <div className="sp-status">
+          <span className="sp-meta sp-status-ok">Configured</span>
           <span style={{ color: 'var(--text-muted)' }}>{config.bucket} &middot; {config.provider || 'custom'}</span>
           <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={handleRemove}>Remove</button>
         </div>
@@ -698,14 +698,7 @@ function BackupSettings() {
                   <td><span style={{ fontSize: 12, fontFamily: 'var(--font-mono)' }}>{h.filename || '—'}</span></td>
                   <td>{h.size_bytes ? formatBytes(h.size_bytes) : '—'}</td>
                   <td>
-                    <span style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background: h.status === 'completed' ? 'var(--success-light)' : h.status === 'failed' ? 'rgba(239,68,68,0.1)' : 'rgba(234,179,8,0.1)',
-                      color: h.status === 'completed' ? 'var(--success)' : h.status === 'failed' ? '#ef4444' : '#eab308',
-                    }}>
+                    <span className={`sp-meta sp-status-${h.status === 'completed' ? 'ok' : h.status === 'failed' ? 'bad' : 'wait'}`}>
                       {h.status}
                     </span>
                   </td>

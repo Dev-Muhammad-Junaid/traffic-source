@@ -109,7 +109,7 @@ export default function GscPage() {
       <Head><title>{pageTitle('Search Console', data.site?.name)}</title></Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         {pageError && <div className="auth-error" style={{ marginBottom: 16 }}>{pageError}</div>}
-        {syncNote && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 16 }}>{syncNote}</div>}
+        {syncNote && <div className="sp-notice" role="status" style={{ marginBottom: 16 }}>{syncNote}</div>}
 
         {!data.googleConnected && <NotConnectedState />}
 
