@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
 import { useDateRange } from '@/contexts/DateRangeContext';
@@ -57,7 +58,7 @@ export default function BingPage() {
 
   return (
     <>
-      <Head><title>Bing - {data.site?.name}</title></Head>
+      <Head><title>{pageTitle('Bing', data.site?.name)}</title></Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
         {note && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 16 }}>{note}</div>}
@@ -74,7 +75,7 @@ export default function BingPage() {
 function NeedsKey() {
   return (
     <div className="panel" style={{ padding: 48, textAlign: 'center' }}>
-      <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Bing Webmaster is not connected</h2>
+      <h2 className="sp-h2" style={{ margin: '0 0 8px' }}>Bing Webmaster is not connected</h2>
       <p style={{ margin: '0 0 24px', color: 'var(--text-muted)' }}>
         Add the API key from Bing Webmaster → Settings → API Access. One key covers every verified site.
       </p>
@@ -157,7 +158,7 @@ function Stat({ label, value }) {
   return (
     <div className="panel" style={{ padding: 16 }}>
       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 650 }}>{typeof value === 'number' ? value.toLocaleString() : value}</div>
+      <div style={{ fontSize: 34, lineHeight: 1, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em' }}>{typeof value === 'number' ? value.toLocaleString() : value}</div>
     </div>
   );
 }

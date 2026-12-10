@@ -1,155 +1,269 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import ProtectedRoute from '../ProtectedRoute';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDateRange } from '@/contexts/DateRangeContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useSites } from '@/hooks/useSites';
+import { APP_NAME } from '@/lib/brand';
+import { SITE_KINDS } from '@/lib/site-kinds';
 
-const periods = [
-  { value: '24h', label: '1D' },
-  { value: '7d', label: '7D' },
-  { value: '30d', label: '1M' },
-  { value: '90d', label: '3M' },
-  { value: '12m', label: '1Y' },
+export const PERIODS = [
+  { value: '24h', label: '1D', long: 'Last 24 hours' },
+  { value: '7d', label: '7D', long: 'Last 7 days' },
+  { value: '30d', label: '30D', long: 'Last 30 days' },
+  { value: '90d', label: '90D', long: 'Last 90 days' },
+  { value: '12m', label: '12M', long: 'Last 12 months' },
 ];
 
-export default function DashboardLayout({ children, siteId, siteName, siteDomain }) {
-  const { period, setPeriod, setCustomRange } = useDateRange();
-  const { logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+// Product tabs, in the order they appear under the header.
+const TABS = [
+  { key: 'overview', label: 'Overview', href: '' },
+  { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true },
+  { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true },
+  { key: 'gsc', label: 'Search Console', href: '/gsc' },
+  { key: 'ga4', label: 'Google Analytics', href: '/ga4' },
+  { key: 'bing', label: 'Bing', href: '/bing' },
+  { key: 'settings', label: 'Settings', href: '/settings', noDates: true },
+];
+
+function activeTab(pathname) {
+  const rest = pathname.replace(/^\/analytics\/\[siteId\]/, '');
+  if (!rest || rest === '/') return TABS[0];
+  return TABS.find((t) => t.href && rest.startsWith(t.href)) || TABS[0];
+}
+
+export function rangeLabel(period, customRange) {
+  if (customRange?.from && customRange?.to) return `${formatDay(customRange.from)} to ${formatDay(customRange.to)}`;
+  return PERIODS.find((p) => p.value === period)?.long || 'Last 30 days';
+}
+
+function formatDay(iso) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+/**
+ * The Signal Press shell: nav, ruled sheet, product header and tabs.
+ * `bare` renders only the nav and sheet so a page (the portfolio) can lay
+ * out its own header rows.
+ */
+export default function DashboardLayout({ children, siteId, siteName, siteDomain, bare = false, title, kicker, aside }) {
   const router = useRouter();
-  const path = router.asPath;
+  const { sites } = useSites();
+  const site = siteId ? sites.find((s) => String(s.id) === String(siteId)) : null;
+  const name = siteName || site?.name || '';
+  const domain = siteDomain || site?.domain || '';
+  const tab = siteId ? activeTab(router.pathname) : null;
 
   return (
     <ProtectedRoute>
-      <div className="app-layout">
-        <header className="app-header">
-          <div className="app-header-left">
-            <Link href="/sites" className="app-logo">
-              <svg width="22" height="22" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-                <path fill="currentColor" d="M49.501 8.249L38.251 20.75h-5l-11.25 12.499H17l-11.25 12.5V2H2v60h60V8.249H49.501M27.626 56.375h-9.688V35.124h9.688v21.251m16.25 0h-9.688v-33.75h9.688v33.75m16.249 0h-9.687V10.124h9.687v46.251"/>
-              </svg>
-              Traffic Source
-            </Link>
-            <nav className="app-nav">
-              <Link href="/sites" className={`app-nav-link ${path === '/sites' ? 'active' : ''}`}>
-                Sites
-              </Link>
-              {siteId && (
-                <>
-                  <Link
-                    href={`/analytics/${siteId}`}
-                    className={`app-nav-link ${path === `/analytics/${siteId}` ? 'active' : ''}`}
-                  >
-                    Analytics
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/conversions`}
-                    className={`app-nav-link ${path.includes('/conversions') ? 'active' : ''}`}
-                  >
-                    Conversions
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/affiliates`}
-                    className={`app-nav-link ${path.includes('/affiliates') ? 'active' : ''}`}
-                  >
-                    Affiliates
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/gsc`}
-                    className={`app-nav-link ${path.includes('/gsc') ? 'active' : ''}`}
-                  >
-                    Search Console
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/ga4`}
-                    className={`app-nav-link ${path.includes('/ga4') ? 'active' : ''}`}
-                  >
-                    GA4
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/bing`}
-                    className={`app-nav-link ${path.includes('/bing') ? 'active' : ''}`}
-                  >
-                    Bing
-                  </Link>
-                  <Link
-                    href={`/analytics/${siteId}/settings`}
-                    className={`app-nav-link ${path.includes('/settings') && path.includes('/analytics/') ? 'active' : ''}`}
-                  >
-                    Settings
-                  </Link>
-                </>
-              )}
-            </nav>
-          </div>
-          <div className="app-header-right">
-            <ResyncAllSites />
-            <Link href="/settings" className={`app-nav-link ${path === '/settings' ? 'active' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-              Settings
-            </Link>
-            <button className="btn-ghost theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-              {theme === 'dark' ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
+      <div className="sp-app">
+        <div className="sp-grain" aria-hidden="true" />
+        <Nav siteId={siteId} sites={sites} />
+        <div className="sp-frame">
+          {bare ? (
+            children
+          ) : (
+            <>
+              {siteId ? (
+                <ProductHead siteId={siteId} name={name} domain={domain} kind={site?.kind} tab={tab} />
               ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
+                (title || kicker) && (
+                  <div className="sp-row sp-head">
+                    <div className="sp-head-text">
+                      {kicker && <div className="sp-kicker">{kicker}</div>}
+                      {title && <h1 className="sp-display">{title}</h1>}
+                    </div>
+                    {aside && <p className="sp-head-aside">{aside}</p>}
+                    <span className="sp-dot is-left" style={{ top: 30 }} />
+                    <span className="sp-dot is-right" style={{ top: 30 }} />
+                  </div>
+                )
               )}
-            </button>
-            <button className="btn-ghost" onClick={logout}>Sign out</button>
-          </div>
-        </header>
-
-        <main className="app-content">
-          {(siteName || siteDomain) && (
-            <div className="page-header">
-              <div className="page-header-site">
-                {siteDomain && (
-                  <img
-                    src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(siteDomain)}&sz=32`}
-                    alt=""
-                    width={24}
-                    height={24}
-                    className="page-header-favicon"
-                    onError={(e) => { e.target.style.display = 'none'; }}
-                  />
-                )}
-                <div>
-                  <h1 className="page-header-name">{siteName || siteDomain}</h1>
-                  {siteName && siteDomain && (
-                    <span className="page-header-domain">{siteDomain}</span>
-                  )}
-                </div>
-              </div>
-              <div className="date-picker">
-                {periods.map((p) => (
-                  <button
-                    key={p.value}
-                    className={period === p.value ? 'active' : ''}
-                    onClick={() => { setCustomRange(null); setPeriod(p.value); }}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+              <main className="sp-main">{children}</main>
+            </>
           )}
-          {children}
-        </main>
+          <div className="sp-row sp-hatch" aria-hidden="true" style={{ borderTop: '1px solid var(--rule)' }} />
+          <div className="sp-foot sp-meta">
+            <span>{APP_NAME}</span>
+            <span className="sp-muted">Agent API: read-only tokens live in each product&apos;s settings</span>
+          </div>
+        </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+function Nav({ siteId, sites }) {
+  const router = useRouter();
+  const { logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const path = router.pathname;
+
+  const switchProduct = (e) => {
+    const id = e.target.value;
+    if (!id) return router.push('/sites');
+    // Stay on the same tab when moving between products.
+    const rest = router.pathname.startsWith('/analytics/[siteId]')
+      ? router.pathname.replace('/analytics/[siteId]', '').replace(/\/\[affiliateId\]$/, '')
+      : '';
+    router.push(`/analytics/${id}${rest}`);
+  };
+
+  return (
+    <nav className="sp-nav" aria-label="Main">
+      <div className="sp-nav-left">
+        <Link className="sp-nav-brand" href="/sites">
+          <i aria-hidden="true" />
+          {APP_NAME}
+        </Link>
+        <Link className="sp-nav-link" href="/sites" aria-current={path === '/sites' ? 'page' : undefined}>
+          Portfolio
+        </Link>
+        {sites.length > 0 && (
+          <label className="sp-switcher">
+            <span className="visually-hidden">Product</span>
+            <select value={siteId ? String(siteId) : ''} onChange={switchProduct} aria-label="Switch product">
+              <option value="">All products</option>
+              {[...sites].sort((a, b) => a.name.localeCompare(b.name)).map((s) => (
+                <option key={s.id} value={String(s.id)}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="sp-nav-right">
+        <ResyncAllSites />
+        <Link className="sp-nav-link" href="/settings?tab=integrations" aria-current={path === '/settings' ? 'page' : undefined}>
+          Integrations
+        </Link>
+        <button
+          type="button"
+          className="sp-nav-link"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to paper (light) theme' : 'Switch to dark theme'}
+        >
+          {theme === 'dark' ? 'Paper' : 'Dark'}
+        </button>
+        <button type="button" className="sp-nav-cta" onClick={logout}>
+          Sign out
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+function ProductHead({ siteId, name, domain, kind, tab }) {
+  const { period, setPeriod, customRange, setCustomRange } = useDateRange();
+  const showDates = !tab?.noDates;
+  const allowCustom = tab?.key === 'overview' || tab?.custom;
+  const [custom, setCustom] = useState(null);
+
+  // Pages that only take a preset (Search Console, GA4, Bing) drop a custom range.
+  useEffect(() => {
+    if (!allowCustom && customRange) setCustomRange(null);
+  }, [allowCustom, customRange, setCustomRange]);
+
+  const kindLabel = SITE_KINDS[kind] || 'Website';
+  const showRange = allowCustom ? rangeLabel(period, customRange) : rangeLabel(period, null);
+
+  const openCustom = () => {
+    if (custom) return setCustom(null);
+    const to = new Date().toISOString().slice(0, 10);
+    const from = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+    setCustom(customRange || { from, to });
+  };
+
+  const applyCustom = (e) => {
+    e.preventDefault();
+    if (!custom?.from || !custom?.to || custom.from > custom.to) return;
+    setCustomRange({ from: custom.from, to: custom.to });
+    setCustom(null);
+  };
+
+  return (
+    <>
+      <div className="sp-row sp-head">
+        <div className="sp-head-text">
+          <div className="sp-kicker">
+            {kindLabel} / {tab?.label || 'Overview'}
+            {showDates ? ` / ${showRange}` : ''}
+          </div>
+          <h1 className="sp-display">{name || ' '}</h1>
+          {domain && (
+            <div className="sp-head-sub sp-meta">
+              <img
+                src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+                alt=""
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+              <span>{domain}</span>
+            </div>
+          )}
+        </div>
+        {showDates && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end' }}>
+            <div className="sp-chips" role="group" aria-label="Date range">
+              {PERIODS.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  className="sp-chip"
+                  aria-pressed={!customRange && period === p.value}
+                  onClick={() => {
+                    setCustomRange(null);
+                    setCustom(null);
+                    setPeriod(p.value);
+                  }}
+                >
+                  {p.label}
+                </button>
+              ))}
+              {allowCustom && (
+                <button type="button" className="sp-chip" aria-pressed={!!customRange} aria-expanded={!!custom} onClick={openCustom}>
+                  Custom &gt;
+                </button>
+              )}
+            </div>
+            {custom && (
+              <form className="sp-range" onSubmit={applyCustom}>
+                <label className="sp-meta">
+                  From{' '}
+                  <input type="date" value={custom.from} max={custom.to} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+                </label>
+                <label className="sp-meta">
+                  To{' '}
+                  <input type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+                </label>
+                <button type="submit" className="sp-chip" aria-pressed="true">
+                  Apply
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+        <span className="sp-dot is-left" style={{ top: 30 }} />
+        <span className="sp-dot is-right" style={{ top: 30 }} />
+      </div>
+      <nav className="sp-tabbar" aria-label="Product pages">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            className="sp-tab"
+            href={`/analytics/${siteId}${t.href}`}
+            aria-current={tab?.key === t.key ? 'page' : undefined}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 }
 
@@ -158,14 +272,20 @@ function ResyncAllSites() {
 
   const run = async () => {
     setState('Starting…');
-    const calls = await Promise.all([
-      fetch('/api/settings/integrations/gsc/sync-all', { method: 'POST' }),
-      fetch('/api/settings/integrations/bing/sync-all', { method: 'POST' }),
-      fetch('/api/settings/integrations/ga4/sync-all', { method: 'POST' }),
-    ]);
-    const bodies = await Promise.all(calls.map((res) => res.json().catch(() => ({}))));
-    const started = bodies.filter((body, i) => calls[i].ok).map((body) => body.message).filter(Boolean);
-    const problems = bodies.filter((body, i) => !calls[i].ok).map((body) => body.error).filter(Boolean);
+    // One provider at a time keeps the rate limiter's view of each platform simple.
+    const routes = ['gsc', 'bing', 'ga4'];
+    const started = [];
+    const problems = [];
+    for (const route of routes) {
+      try {
+        const res = await fetch(`/api/settings/integrations/${route}/sync-all`, { method: 'POST' });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.message) started.push(body.message);
+        else if (!res.ok && body.error) problems.push(body.error);
+      } catch {
+        problems.push(`Could not reach the ${route} sync`);
+      }
+    }
     if (started.length) setState(started.join(' '));
     else if (problems.length) setState(problems[0]);
     else setState('Nothing to sync');
@@ -173,13 +293,15 @@ function ResyncAllSites() {
   };
 
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-      <button type="button" className="btn btn-secondary btn-sm" onClick={run} disabled={state === 'Starting…'}>
-        {state === 'Starting…' ? 'Starting…' : 'Resync all sites'}
-      </button>
+    <>
       {state && state !== 'Starting…' && (
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', maxWidth: 220 }}>{state}</span>
+        <span className="sp-nav-status" role="status">
+          {state}
+        </span>
       )}
-    </span>
+      <button type="button" className="sp-nav-link" onClick={run} disabled={state === 'Starting…'}>
+        {state === 'Starting…' ? 'Starting…' : 'Resync all'}
+      </button>
+    </>
   );
 }

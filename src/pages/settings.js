@@ -5,6 +5,7 @@ import BingIntegration from '@/components/settings/BingIntegration';
 import Ga4Integration from '@/components/settings/Ga4Integration';
 import ApiLimits from '@/components/settings/ApiLimits';
 import { useAuth } from '@/contexts/AuthContext';
+import { pageTitle } from '@/lib/brand';
 
 export default function Settings() {
   const { user } = useAuth();
@@ -27,11 +28,14 @@ export default function Settings() {
   return (
     <>
       <Head>
-        <title>Settings - Traffic Source</title>
+        <title>{pageTitle('Settings')}</title>
       </Head>
-      <DashboardLayout>
-        <h2 className="page-title">Account Settings</h2>
-        <div style={{ maxWidth: 720 }}>
+      <DashboardLayout
+        kicker="Settings / Account and integrations"
+        title="Connections, limits and backups"
+        aside="Google Search Console, Google Analytics and Bing connect once here; each product then picks its property in its own settings."
+      >
+        <div style={{ maxWidth: 820 }}>
           <div className="panel" style={{ marginBottom: 24 }}>
             <div className="panel-header">
               <div className="panel-tabs">
@@ -138,7 +142,7 @@ function SetupGuide() {
           <div key={s.n} style={{ display: 'flex', gap: 12 }}>
             <div style={{
               flexShrink: 0, width: 24, height: 24, borderRadius: '50%',
-              background: 'var(--primary, #4f46e5)', color: 'white',
+              background: 'var(--cta)', color: 'var(--on-cta)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 12, fontWeight: 700,
             }}>{s.n}</div>

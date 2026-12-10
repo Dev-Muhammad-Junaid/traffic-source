@@ -3,6 +3,9 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import AgentAccess from '@/components/settings/AgentAccess';
+import { SITE_KINDS } from '@/lib/site-kinds';
+import { invalidateSites } from '@/hooks/useSites';
+import { pageTitle } from '@/lib/brand';
 
 function highlightCode(code, highlightPatterns = []) {
   let html = code
@@ -190,7 +193,7 @@ export default function SiteSettings() {
   if (loading || !site) {
     return (
       <>
-        <Head><title>Settings - Traffic Source</title></Head>
+        <Head><title>{pageTitle('Settings')}</title></Head>
         <DashboardLayout siteId={siteId}>
           <div className="loading-inline"><div className="loading-spinner" /></div>
         </DashboardLayout>
@@ -201,10 +204,12 @@ export default function SiteSettings() {
   return (
     <>
       <Head>
-        <title>Settings - {site.name} - Traffic Source</title>
+        <title>{pageTitle('Settings', site.name)}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={site.name} siteDomain={site.domain}>
-        <h2 className="page-title">Site Settings</h2>
+        <h2 className="page-title">Product settings</h2>
+
+        <ProductDetails site={site} onSaved={(next) => setSite(next)} />
 
         {/* ── Tracking Snippet ── */}
         <div className="panel" style={{ marginBottom: 20 }}>
@@ -366,5 +371,61 @@ export default function SiteSettings() {
 
       </DashboardLayout>
     </>
+  );
+}
+
+// Name and kind of the product. Kind decides how the portfolio groups it.
+function ProductDetails({ site, onSaved }) {
+  const [name, setName] = useState(site.name || '');
+  const [kind, setKind] = useState(site.kind || 'website');
+  const [state, setState] = useState({ busy: false, message: '', error: '' });
+  const changed = name.trim() !== (site.name || '') || kind !== (site.kind || 'website');
+
+  const save = async (e) => {
+    e.preventDefault();
+    setState({ busy: true, message: '', error: '' });
+    try {
+      const res = await fetch(`/api/sites/${site.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), kind }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not save');
+      onSaved?.(data.site);
+      invalidateSites();
+      setState({ busy: false, message: 'Saved', error: '' });
+    } catch (err) {
+      setState({ busy: false, message: '', error: err.message });
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginBottom: 20 }}>
+      <div className="panel-header">
+        <div className="panel-tabs">
+          <button className="panel-tab active">Product</button>
+        </div>
+      </div>
+      <form className="panel-body" style={{ padding: 20, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={save}>
+        <div className="form-group" style={{ flex: '1 1 240px' }}>
+          <label htmlFor="pd-name">Name</label>
+          <input id="pd-name" value={name} onChange={(e) => setName(e.target.value)} required />
+        </div>
+        <div className="form-group" style={{ flex: '1 1 200px' }}>
+          <label htmlFor="pd-kind">Kind</label>
+          <select id="pd-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {Object.entries(SITE_KINDS).map(([k, label]) => (
+              <option key={k} value={k}>{label}</option>
+            ))}
+          </select>
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={!changed || state.busy}>
+          {state.busy ? 'Saving…' : 'Save'}
+        </button>
+        {state.message && <span className="sp-meta sp-up" role="status">{state.message}</span>}
+        {state.error && <span className="auth-error">{state.error}</span>}
+      </form>
+    </div>
   );
 }

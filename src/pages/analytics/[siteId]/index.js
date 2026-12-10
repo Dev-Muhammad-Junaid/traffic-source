@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import MetricStrip from '@/components/ui/MetricStrip';
 import AnalyticsPanel from '@/components/ui/AnalyticsPanel';
@@ -114,7 +115,7 @@ export default function Analytics() {
   if (!data && loading) {
     return (
       <>
-        <Head><title>Analytics - Traffic Source</title></Head>
+        <Head><title>{pageTitle('Analytics')}</title></Head>
         <DashboardLayout siteId={siteId}>
           <div className="loading-inline"><div className="loading-spinner" /></div>
         </DashboardLayout>
@@ -125,7 +126,7 @@ export default function Analytics() {
   if (!data) {
     return (
       <>
-        <Head><title>Analytics - Traffic Source</title></Head>
+        <Head><title>{pageTitle('Analytics')}</title></Head>
         <DashboardLayout siteId={siteId}>
           <div className="empty-state"><p>Failed to load analytics</p></div>
         </DashboardLayout>
@@ -176,7 +177,7 @@ export default function Analytics() {
   return (
     <>
       <Head>
-        <title>{data.site?.name || 'Analytics'} - Traffic Source</title>
+        <title>{pageTitle(data.site?.name || 'Analytics')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
 

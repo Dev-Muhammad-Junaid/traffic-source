@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import Head from 'next/head';
+import { APP_NAME, pageTitle } from '@/lib/brand';
 import { useRouter } from 'next/router';
 
 export default function Register() {
@@ -65,7 +66,7 @@ export default function Register() {
   return (
     <>
       <Head>
-        <title>Setup - Traffic Source</title>
+        <title>{pageTitle('Setup')}</title>
       </Head>
       <div className="auth-page">
         <div className="auth-card">
@@ -76,7 +77,7 @@ export default function Register() {
               <path fill="currentColor" d="m18.28 5l3.6-2.4a.17.17 0 0 0 .06-.12a.15.15 0 0 0-.06-.11L18.62.17a1.2 1.2 0 0 0-1.24 0l-3.26 2.17a.15.15 0 0 0-.06.11a.17.17 0 0 0 .06.12L17.72 5a.52.52 0 0 0 .56 0" />
             </svg>
           </div>
-          <h1>Traffic Source</h1>
+          <h1>{APP_NAME}</h1>
           <p className="auth-subtitle">
             {registrationOpen ? 'Create your account' : 'Create your admin account'}
           </p>

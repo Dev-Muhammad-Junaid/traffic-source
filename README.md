@@ -357,6 +357,25 @@ curl -H "Authorization: Bearer $TS_AGENT_TOKEN" "https://analytics.example.com/a
 
 The whole dashboard also sends `X-Robots-Tag: noindex, nofollow`, so it drops out of search indexes.
 
+## Portfolio and products
+
+The home screen (`/sites`) is a single sheet across every product you track: websites, Chrome extensions, Cal.com links, iOS and Android apps. It shows sessions with the change against the previous period (or the same dates last year), Search Console clicks, AI-assistant sessions and the channel mix, then ranks every product in a sortable table. Filter by date range (presets or custom dates), kind, channel, device and internal traffic; the filters live in the URL, so a view can be bookmarked. The same numbers come from `GET /api/portfolio` (signed-in users only; same query parameters).
+
+Each product keeps its own pages (overview, conversions, affiliates, Search Console, GA4, Bing, settings) under one header with a product switcher. Set a product's kind in its settings.
+
+The look is the Signal Press system: paper and ink, serif figures, a yellow chart accent, and a dark theme from the nav. Set `NEXT_PUBLIC_APP_NAME` at build time to change the name in the nav and page titles.
+
+### Demo data for local development
+
+```bash
+node scripts/seed-demo.mjs > /tmp/demo.sql
+npx wrangler d1 migrations apply traffic-source-db --local
+npx wrangler d1 execute traffic-source-db --local --file /tmp/demo.sql
+npm run dev
+```
+
+This adds a demo user (the email and password are at the top of the script) with six products of every kind, about 200 days of sessions across every channel including AI assistants, and Search Console and GA4 rows. Local only: never run it against the remote database.
+
 ## API limits
 
 Every call to Google Search Console, Google Analytics, Google sign-in and Bing goes through one limiter ([`src/lib/rate-limit.js`](src/lib/rate-limit.js)):
@@ -398,6 +417,7 @@ When a visitor arrives via a referral link and later converts, the affiliate is 
 | `ALLOW_REGISTRATION` | No | `false` | `true` = anyone can sign up (multi-tenant) |
 | `CRON_SECRET` | Cloudflare | — | Secret for protecting cron endpoints |
 | `APP_ENCRYPTION_KEY` | Cloudflare | — | Encrypts GSC/Stripe credentials in DB (Wrangler secret) |
+| `NEXT_PUBLIC_APP_NAME` | No | `Traffic Source` | Name in the nav and page titles (build time) |
 
 ## Database
 

@@ -9,7 +9,7 @@ import {
 } from 'recharts';
 import { useChartTheme } from '@/hooks/useChartTheme';
 
-export default function TimeSeriesChart({ data, dataKey = 'page_views', color = '#3b82f6' }) {
+export default function TimeSeriesChart({ data, dataKey = 'page_views', color = 'var(--chart-5)', fill = 'var(--chart-1)' }) {
   const ct = useChartTheme();
 
   if (!data || data.length === 0) {
@@ -49,8 +49,8 @@ export default function TimeSeriesChart({ data, dataKey = 'page_views', color = 
             type="monotone"
             dataKey={dataKey}
             stroke={color}
-            fill={color}
-            fillOpacity={0.1}
+            fill={fill}
+            fillOpacity={0.85}
             strokeWidth={2}
           />
         </AreaChart>
