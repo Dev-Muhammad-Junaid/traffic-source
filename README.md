@@ -305,6 +305,16 @@ On any site → **Search Console** tab → pick the matching property → backfi
 | VPS / Railway | `setInterval` in `instrumentation.js` (hourly) |
 | Cloudflare | `waitUntil` on link + `/api/cron/gsc-sync` (configure hourly cron) |
 
+## Channels and AI-assistant traffic (AEO / GEO)
+
+Every session is grouped into a channel: **AI assistants**, Organic search, Social, Email, Paid, Referral, Other campaigns or Direct. The rules live in [`src/lib/channels.js`](src/lib/channels.js) and run as SQL, so they apply to all historical data.
+
+**AI assistants** covers ChatGPT, Perplexity, Gemini, Claude, Copilot, Grok, DeepSeek, Meta AI, Mistral, You.com, Phind, Poe, Kimi and Qwen. A visit counts when the referrer is the assistant's domain (`chatgpt.com`, `perplexity.ai`, `gemini.google.com`, `claude.ai`, …) or when the link carries the `utm_source` the assistant adds (ChatGPT adds `utm_source=chatgpt.com`). Paid tags still win.
+
+On the dashboard the sources panel has **Channel** and **AI assistants** tabs; clicking a row filters the whole page. The agent summary includes `channels`, `ai_assistants` (totals vs the previous period, per assistant, and the pages they land on) and `conversions.by_channel`.
+
+Limits: Google's AI Overviews and AI Mode send ordinary `google.com` referrers, and many app-based assistants send none, so those visits show as Organic search or Direct.
+
 ## Agent API (read-only, for AI agents)
 
 Give an AI agent (for example a Claude Managed Agent) read access to one site's data without a login.
@@ -316,7 +326,7 @@ Give an AI agent (for example a Claude Managed Agent) read access to one site's 
 | Endpoint | Returns |
 |----------|---------|
 | `GET /api/agent` | The token's site, which data sources are linked, and the endpoint list |
-| `GET /api/agent/summary?days=7&limit=10` | Visitors, sessions, pageviews, bounce rate and duration vs the previous period; daily series; top and entry pages; sources, referrers, campaigns; countries, devices; events; conversions; a compact Search Console and Bing summary |
+| `GET /api/agent/summary?days=7&limit=10` | Visitors, sessions, pageviews, bounce rate and duration vs the previous period; daily series; top and entry pages; channels, AI-assistant traffic, sources, referrers, campaigns; countries, devices; events; conversions; a compact Search Console and Bing summary |
 | `GET /api/agent/search?days=28&limit=25` | Search Console totals, top queries and pages, opportunities (positions 4–20), winners, losers, countries, devices; Bing totals, queries, pages, crawl history |
 
 `days` is 1–90, `limit` is 1–50. `exclude_internal=1` drops internal/QA traffic the same way the dashboard does.

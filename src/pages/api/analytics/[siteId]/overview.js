@@ -8,6 +8,7 @@ import {
   hasNonDateSessionFilters,
   fillDailySeries,
 } from '@/lib/session-filters';
+import { channelSql, aiAssistantSql } from '@/lib/channels';
 
 export default withAuth(async function handler(req, res) {
   try {
@@ -202,6 +203,26 @@ export default withAuth(async function handler(req, res) {
       COUNT(DISTINCT visitor_id) as visitors,
       ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
     `GROUP BY name ORDER BY sessions DESC LIMIT 20`
+  );
+
+  // --- Channel groups + AI assistants (AEO/GEO) ---
+  const channels = await sessQ(
+    `site_id = ? AND datetime(started_at) BETWEEN ? AND ?`,
+    [siteId, range.from, dateEnd],
+    `SELECT ${channelSql()} as name,
+      COUNT(*) as sessions,
+      COUNT(DISTINCT visitor_id) as visitors,
+      ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
+    `GROUP BY name ORDER BY sessions DESC`
+  );
+  const aiAssistants = await sessQ(
+    `site_id = ? AND datetime(started_at) BETWEEN ? AND ? AND ${aiAssistantSql()} IS NOT NULL`,
+    [siteId, range.from, dateEnd],
+    `SELECT ${aiAssistantSql()} as name,
+      COUNT(*) as sessions,
+      COUNT(DISTINCT visitor_id) as visitors,
+      ROUND(AVG(is_bounce) * 100, 1) as bounce_rate`,
+    `GROUP BY name ORDER BY sessions DESC`
   );
 
   // --- Pages (from page_views, needs session join for filters) ---
@@ -425,6 +446,8 @@ export default withAuth(async function handler(req, res) {
     },
     timeSeries,
     sources,
+    channels,
+    aiAssistants,
     pages,
     entryPages,
     exitPages,

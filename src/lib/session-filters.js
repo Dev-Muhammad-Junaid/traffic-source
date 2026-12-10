@@ -1,6 +1,7 @@
 /**
  * Shared session filter builders for analytics API routes.
  */
+import { channelSql, aiAssistantSql } from './channels';
 
 
 /**
@@ -71,6 +72,14 @@ export function buildSessionFilters(query, alias = '', { excludeDate = false, si
       params.push(query.channel, query.channel);
     }
   }
+  if (query.channel_group) {
+    clauses.push(`${channelSql(alias)} = ?`);
+    params.push(String(query.channel_group));
+  }
+  if (query.ai_assistant) {
+    clauses.push(`${aiAssistantSql(alias)} = ?`);
+    params.push(String(query.ai_assistant));
+  }
   if (query.country) {
     clauses.push(`${pfx}country = ?`);
     params.push(query.country);
@@ -119,6 +128,8 @@ export function hasSessionFilters(query, siteId = null) {
   return !!(
     query.date ||
     query.channel ||
+    query.channel_group ||
+    query.ai_assistant ||
     query.country ||
     query.city ||
     query.entry_page ||
@@ -133,6 +144,8 @@ export function hasSessionFilters(query, siteId = null) {
 export function hasNonDateSessionFilters(query, siteId = null) {
   return !!(
     query.channel ||
+    query.channel_group ||
+    query.ai_assistant ||
     query.country ||
     query.city ||
     query.entry_page ||

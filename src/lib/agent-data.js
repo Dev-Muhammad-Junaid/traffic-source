@@ -4,6 +4,7 @@
  * numbers and capped lists, so an agent can read a week of data in one call.
  */
 import { buildInternalExclusion } from './session-filters';
+import { channelSql, aiAssistantSql } from './channels';
 
 export const MAX_DAYS = 90;
 export const MAX_LIMIT = 50;
@@ -143,6 +144,17 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
     )
     .all(...sessParams, limit);
 
+  const channels = await db
+    .prepare(
+      `SELECT ${channelSql()} AS channel, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors,
+              ROUND(AVG(is_bounce) * 100, 1) AS bounce_rate
+       FROM sessions WHERE ${sessWhere}
+       GROUP BY channel ORDER BY sessions DESC`
+    )
+    .all(...sessParams);
+
+  const aiAssistants = await aiAssistantSummary(db, siteId, current, previous, { limit, xi });
+
   const referrers = await db
     .prepare(
       `SELECT referrer_domain AS domain, COUNT(*) AS sessions
@@ -202,6 +214,8 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
     daily,
     top_pages: topPages,
     entry_pages: entryPages,
+    channels,
+    ai_assistants: aiAssistants,
     sources,
     referrers,
     campaigns,
@@ -209,6 +223,44 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
     devices,
     events,
     conversions,
+  };
+}
+
+/**
+ * Sessions referred by AI assistants (ChatGPT, Perplexity, Gemini, Claude, ...):
+ * totals vs the previous window, per assistant, and the pages they land on.
+ * This is the AEO/GEO view: which answers cite the site, and where they send people.
+ */
+async function aiAssistantSummary(db, siteId, current, previous, { limit, xi }) {
+  const ai = aiAssistantSql();
+  const where = `site_id = ? AND started_at >= ? AND started_at < ?${xi} AND ${ai} IS NOT NULL`;
+  const count = async (win) =>
+    (await db.prepare(`SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE ${where}`)
+      .get(siteId, win.from, win.endExclusive)) || { n: 0, v: 0 };
+  const cur = await count(current);
+  const prev = await count(previous);
+  const byAssistant = await db
+    .prepare(
+      `SELECT ${ai} AS assistant, COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors,
+              ROUND(AVG(is_bounce) * 100, 1) AS bounce_rate
+       FROM sessions WHERE ${where}
+       GROUP BY assistant ORDER BY sessions DESC`
+    )
+    .all(siteId, current.from, current.endExclusive);
+  const landingPages = await db
+    .prepare(
+      `SELECT entry_page AS path, ${ai} AS assistant, COUNT(*) AS sessions
+       FROM sessions WHERE ${where} AND entry_page IS NOT NULL
+       GROUP BY entry_page, assistant ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.endExclusive, limit);
+  return {
+    sessions: cur.n || 0,
+    visitors: cur.v || 0,
+    previous_sessions: prev.n || 0,
+    change_pct: pctChange(cur.n, prev.n),
+    by_assistant: byAssistant,
+    landing_pages: landingPages,
   };
 }
 
@@ -236,6 +288,14 @@ async function conversionSummary(db, siteId, current, previous, { limit, xiS }) 
        GROUP BY source ORDER BY revenue_cents DESC LIMIT ?`
     )
     .all(siteId, current.from, current.endExclusive, limit);
+  const byChannel = await db
+    .prepare(
+      `SELECT ${channelSql('c')} AS channel, COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue_cents
+       FROM conversions c ${join}
+       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}
+       GROUP BY channel ORDER BY revenue_cents DESC`
+    )
+    .all(siteId, current.from, current.endExclusive);
   const currency = await db
     .prepare(`SELECT currency FROM conversions WHERE site_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1`)
     .get(siteId);
@@ -245,6 +305,7 @@ async function conversionSummary(db, siteId, current, previous, { limit, xiS }) 
     previous: prev,
     change_pct: { count: pctChange(cur.count, prev.count), revenue: pctChange(cur.revenue_cents, prev.revenue_cents) },
     by_source: bySource,
+    by_channel: byChannel,
   };
 }
 
