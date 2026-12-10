@@ -1,4 +1,5 @@
 import { getDb } from './db';
+import { upgradePlainStripeKeys } from './stripe-key';
 
 export function parseDateRange(query) {
   const { from, to, period } = query;
@@ -59,6 +60,8 @@ export function bounceRateOf(totals) {
  */
 export async function verifySiteOwnership(siteId, userId) {
   const db = await getDb();
+  // Cheap no-op once every key is encrypted; upgrades any saved in plain text.
+  await upgradePlainStripeKeys(db);
   const row = await db.prepare('SELECT * FROM sites WHERE id = ? AND user_id = ?').get(siteId, userId);
   return publicSite(row);
 }

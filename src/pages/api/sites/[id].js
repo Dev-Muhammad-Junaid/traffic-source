@@ -1,10 +1,22 @@
 import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
 import { normalizeSiteKind } from '@/lib/site-kinds';
+import { maskStripeKey, parseStripeKeyInput, sealStripeKey, upgradePlainStripeKeys } from '@/lib/stripe-key';
+
+// What the browser may see of a site: secrets masked, never the stored value.
+function masked(site) {
+  const out = { ...site };
+  out.stripe_secret_key = maskStripeKey(site.stripe_secret_key);
+  if (out.stripe_webhook_secret) out.stripe_webhook_secret = '••••' + out.stripe_webhook_secret.slice(-4);
+  return out;
+}
 
 export default withAuth(async function handler(req, res) {
   const db = await getDb();
   const { id } = req.query;
+
+  // Keys saved before encryption are re-saved encrypted the first time settings load.
+  await upgradePlainStripeKeys(db);
 
   const site = await db
     .prepare('SELECT * FROM sites WHERE id = ? AND user_id = ?')
@@ -15,18 +27,13 @@ export default withAuth(async function handler(req, res) {
   }
 
   if (req.method === 'GET') {
-    const maskedSite = { ...site };
-    if (maskedSite.stripe_secret_key) {
-      maskedSite.stripe_secret_key = '••••' + maskedSite.stripe_secret_key.slice(-4);
-    }
-    if (maskedSite.stripe_webhook_secret) {
-      maskedSite.stripe_webhook_secret = '••••' + maskedSite.stripe_webhook_secret.slice(-4);
-    }
-    return res.status(200).json({ site: maskedSite });
+    return res.status(200).json({ site: masked(site) });
   }
 
   if (req.method === 'PUT') {
     const { domain, name, stripe_secret_key, is_public, public_slug } = req.body;
+    const stripeKey = parseStripeKeyInput(stripe_secret_key);
+    if (stripeKey.error) return res.status(400).json({ error: stripeKey.error });
 
     if (req.body.kind !== undefined) {
       const kind = normalizeSiteKind(req.body.kind);
@@ -43,11 +50,10 @@ export default withAuth(async function handler(req, res) {
       id
     );
 
-    if (stripe_secret_key !== undefined) {
-      await db.prepare('UPDATE sites SET stripe_secret_key = ? WHERE id = ?').run(
-        stripe_secret_key || null,
-        id
-      );
+    if (stripeKey.action === 'set') {
+      await db.prepare('UPDATE sites SET stripe_secret_key = ? WHERE id = ?').run(sealStripeKey(stripeKey.key), id);
+    } else if (stripeKey.action === 'clear') {
+      await db.prepare('UPDATE sites SET stripe_secret_key = NULL WHERE id = ?').run(id);
     }
 
     if (is_public !== undefined) {
@@ -77,14 +83,7 @@ export default withAuth(async function handler(req, res) {
     }
 
     const updated = await db.prepare('SELECT * FROM sites WHERE id = ?').get(id);
-    const maskedUpdated = { ...updated };
-    if (maskedUpdated.stripe_secret_key) {
-      maskedUpdated.stripe_secret_key = '••••' + maskedUpdated.stripe_secret_key.slice(-4);
-    }
-    if (maskedUpdated.stripe_webhook_secret) {
-      maskedUpdated.stripe_webhook_secret = '••••' + maskedUpdated.stripe_webhook_secret.slice(-4);
-    }
-    return res.status(200).json({ site: maskedUpdated });
+    return res.status(200).json({ site: masked(updated) });
   }
 
   if (req.method === 'DELETE') {
