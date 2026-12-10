@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import MetricStrip from '@/components/ui/MetricStrip';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
@@ -82,7 +83,7 @@ export default function AffiliateDetail() {
   if (loading || !data) {
     return (
       <>
-        <Head><title>Affiliate - Traffic Source</title></Head>
+        <Head><title>{pageTitle('Affiliate')}</title></Head>
         <DashboardLayout siteId={siteId}>
           <div className="loading-inline"><div className="loading-spinner" /></div>
         </DashboardLayout>
@@ -95,7 +96,7 @@ export default function AffiliateDetail() {
   return (
     <>
       <Head>
-        <title>{affiliate.name} - Affiliates - Traffic Source</title>
+        <title>{pageTitle(affiliate.name, 'Affiliates')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         <div className="page-nav" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

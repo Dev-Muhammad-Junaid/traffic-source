@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ConversionJourneyTable from '@/components/ui/ConversionJourneyTable';
 import FlowView from '@/components/ui/FlowView';
@@ -50,7 +51,7 @@ export default function Conversions() {
   return (
     <>
       <Head>
-        <title>Conversions - Traffic Source</title>
+        <title>{pageTitle('Conversions')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data?.site?.name} siteDomain={data?.site?.domain}>
         <div className="page-nav">

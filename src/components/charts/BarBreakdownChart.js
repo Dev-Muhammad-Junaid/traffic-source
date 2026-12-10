@@ -46,7 +46,7 @@ export default function BarBreakdownChart({ data, dataKey = 'count', color = '#3
               boxShadow: ct.tooltipShadow,
             }}
           />
-          <Bar dataKey={dataKey} fill={color} radius={[0, 4, 4, 0]} />
+          <Bar dataKey={dataKey} fill={color} radius={[0, 0, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

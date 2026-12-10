@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import {
   LuSearch, LuTrendingUp, LuTrendingDown, LuTarget, LuLightbulb, LuSparkles, LuSkull,
   LuMousePointerClick, LuEye, LuPercent, LuArrowUpRight, LuArrowDownRight, LuExternalLink, LuUnlink,
@@ -105,7 +106,7 @@ export default function GscPage() {
 
   return (
     <>
-      <Head><title>Search Console - {data.site?.name}</title></Head>
+      <Head><title>{pageTitle('Search Console', data.site?.name)}</title></Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
         {pageError && <div className="auth-error" style={{ marginBottom: 16 }}>{pageError}</div>}
         {syncNote && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13, marginBottom: 16 }}>{syncNote}</div>}
@@ -137,7 +138,7 @@ function NotConnectedState() {
   return (
     <div className="panel" style={{ padding: 48, textAlign: 'center' }}>
       <LuSearch size={48} style={{ marginBottom: 12, color: 'var(--text-muted)' }} />
-      <h2 style={{ margin: '0 0 8px', fontSize: 22 }}>Google Search Console not connected</h2>
+      <h2 className="sp-h2" style={{ margin: '0 0 8px' }}>Google Search Console not connected</h2>
       <p style={{ margin: '0 0 24px', color: 'var(--text-muted)', maxWidth: 480, marginLeft: 'auto', marginRight: 'auto' }}>
         Connect your Google account once in Settings, then come back here to link this site to a Search Console property.
       </p>
@@ -262,7 +263,7 @@ function MetricCard({ icon: Icon, label, value, cur, prev, invert, days }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 500, textTransform: 'uppercase', letterSpacing: 0.4 }}>
         <Icon size={14} /> {label}
       </div>
-      <div style={{ fontSize: 26, fontWeight: 700, marginTop: 8, color: 'var(--text)' }}>{value}</div>
+      <div style={{ fontSize: 34, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em', lineHeight: 1, marginTop: 8, color: 'var(--text)' }}>{value}</div>
       {prev > 0 && (
         <div style={{ fontSize: 12, marginTop: 4, color, display: 'flex', alignItems: 'center', gap: 4 }}>
           <ArrowIcon size={12} />
@@ -690,7 +691,7 @@ function DeviceSplit({ devices, totalImps }) {
     <div>
       {/* Big total */}
       <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 24, fontWeight: 700, color: 'var(--text)', lineHeight: 1.1 }}>{fmtNum(totalImps)}</div>
+        <div style={{ fontSize: 30, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em', color: 'var(--text)', lineHeight: 1 }}>{fmtNum(totalImps)}</div>
         <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 2 }}>total impressions</div>
       </div>
 
@@ -842,10 +843,10 @@ function GscChart({ data, days = 30 }) {
         <div style={{ fontSize: 13, fontWeight: 600 }}>Performance — last {days} {days === 1 ? 'day' : 'days'}</div>
         <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--text-muted)' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--gsc-clicks, #6366f1)' }} /> Clicks
+            <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--gsc-clicks, var(--chart-5))' }} /> Clicks
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 10, height: 2, background: 'var(--gsc-imps, #10b981)' }} /> Impressions
+            <span style={{ width: 10, height: 2, background: 'var(--gsc-imps, var(--chart-6))' }} /> Impressions
           </span>
         </div>
       </div>
@@ -860,8 +861,8 @@ function GscChart({ data, days = 30 }) {
         >
           <defs>
             <linearGradient id="gsc-clicks-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6366f1" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--chart-5)" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="var(--chart-5)" stopOpacity="0" />
             </linearGradient>
           </defs>
 
@@ -911,10 +912,10 @@ function GscChart({ data, days = 30 }) {
           <path d={areaPath} fill="url(#gsc-clicks-fill)" />
 
           {/* Clicks line */}
-          <path d={linePath(yClicks)} fill="none" stroke="#6366f1" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={linePath(yClicks)} fill="none" stroke="var(--chart-5)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
 
           {/* Impressions line */}
-          <path d={linePath(yImps)} fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="0" opacity="0.85" />
+          <path d={linePath(yImps)} fill="none" stroke="var(--chart-6)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="0" opacity="0.85" />
 
           {/* Hover */}
           {hover != null && (
@@ -923,8 +924,8 @@ function GscChart({ data, days = 30 }) {
                 x1={hover.x} y1={padding.top} x2={hover.x} y2={padding.top + innerH}
                 stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" opacity="0.5"
               />
-              <circle cx={hover.x} cy={yClicks(data[hover.i].clicks)} r="4.5" fill="#6366f1" stroke="var(--bg-card)" strokeWidth="2" />
-              <circle cx={hover.x} cy={yImps(data[hover.i].impressions)} r="4.5" fill="#10b981" stroke="var(--bg-card)" strokeWidth="2" />
+              <circle cx={hover.x} cy={yClicks(data[hover.i].clicks)} r="4.5" fill="var(--chart-5)" stroke="var(--bg-card)" strokeWidth="2" />
+              <circle cx={hover.x} cy={yImps(data[hover.i].impressions)} r="4.5" fill="var(--chart-6)" stroke="var(--bg-card)" strokeWidth="2" />
             </>
           )}
         </svg>
@@ -949,13 +950,13 @@ function GscChart({ data, days = 30 }) {
             <div style={{ color: 'var(--text-muted)', marginBottom: 6, fontSize: 11 }}>{formatTooltipDate(data[hover.i].date)}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 3 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#6366f1' }} /> Clicks
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--chart-5)' }} /> Clicks
               </span>
               <strong>{fmtNum(data[hover.i].clicks)}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} /> Impressions
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--chart-6)' }} /> Impressions
               </span>
               <strong>{fmtNum(data[hover.i].impressions)}</strong>
             </div>

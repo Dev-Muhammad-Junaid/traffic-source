@@ -3,15 +3,16 @@ import { createContext, useContext, useState, useEffect } from 'react';
 const ThemeContext = createContext();
 
 function getInitialTheme() {
-  if (typeof window === 'undefined') return 'dark';
-  const stored = localStorage.getItem('theme');
+  if (typeof window === 'undefined') return 'light';
+  // Signal Press is paper-first: light unless the person picked dark here.
+  // The key changed with the redesign so the old dark default doesn't stick.
+  const stored = localStorage.getItem('sp-theme');
   if (stored === 'light' || stored === 'dark') return stored;
-  if (window.matchMedia?.('(prefers-color-scheme: light)').matches) return 'light';
-  return 'dark';
+  return 'light';
 }
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
 
   useEffect(() => {
     setTheme(getInitialTheme());
@@ -19,9 +20,9 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('theme', theme);
+    localStorage.setItem('sp-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#f7f5e4' : '#171715');
   }, [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));

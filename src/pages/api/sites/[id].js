@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
+import { normalizeSiteKind } from '@/lib/site-kinds';
 
 export default withAuth(async function handler(req, res) {
   const db = await getDb();
@@ -26,6 +27,12 @@ export default withAuth(async function handler(req, res) {
 
   if (req.method === 'PUT') {
     const { domain, name, stripe_secret_key, is_public, public_slug } = req.body;
+
+    if (req.body.kind !== undefined) {
+      const kind = normalizeSiteKind(req.body.kind);
+      if (!kind) return res.status(400).json({ error: 'Unknown product kind' });
+      await db.prepare('UPDATE sites SET kind = ? WHERE id = ?').run(kind, id);
+    }
     const cleanDomain = domain
       ? domain.replace(/^https?:\/\//, '').replace(/\/+$/, '')
       : site.domain;

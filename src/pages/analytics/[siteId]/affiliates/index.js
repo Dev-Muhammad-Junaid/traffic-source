@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useAnalytics } from '@/hooks/useAnalytics';
 
@@ -54,7 +55,7 @@ export default function Affiliates() {
   return (
     <>
       <Head>
-        <title>Affiliates - Traffic Source</title>
+        <title>{pageTitle('Affiliates')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data?.site?.name} siteDomain={data?.site?.domain}>
         <div className="page-nav">

@@ -114,7 +114,7 @@ export default function CombinedChart({
               yAxisId="right"
               dataKey="revenue"
               fill={ct.barRevenue}
-              radius={[4, 4, 0, 0]}
+              radius={[0, 0, 0, 0]}
               barSize={20}
               opacity={0.75}
               cursor={clickable ? 'pointer' : undefined}
@@ -134,7 +134,7 @@ export default function CombinedChart({
             yAxisId="left"
             dataKey="page_views"
             fill={ct.barPrimary}
-            radius={[4, 4, 0, 0]}
+            radius={[0, 0, 0, 0]}
             barSize={20}
             cursor={clickable ? 'pointer' : undefined}
           >
@@ -151,7 +151,7 @@ export default function CombinedChart({
               yAxisId="left"
               dataKey="visitors"
               fill={ct.barSecondary}
-              radius={[4, 4, 0, 0]}
+              radius={[0, 0, 0, 0]}
               barSize={20}
               cursor={clickable ? 'pointer' : undefined}
             >

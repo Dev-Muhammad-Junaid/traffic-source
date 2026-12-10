@@ -1,567 +1,680 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
-import { AreaChart, Area, ResponsiveContainer, YAxis } from 'recharts';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import LiveOverview from '@/components/ui/LiveOverview';
 import { useAuth } from '@/contexts/AuthContext';
-import dynamic from 'next/dynamic';
-import CountryFlag from '@/components/ui/CountryFlag';
-import TechIcon from '@/components/ui/TechIcon';
-import VisitorAvatar from '@/components/ui/VisitorAvatar';
-import { getCountryName } from '@/lib/formatters';
+import { invalidateSites } from '@/hooks/useSites';
+import { pageTitle } from '@/lib/brand';
+import { SITE_KINDS } from '@/lib/site-kinds';
+import { CHANNEL_NAMES } from '@/lib/channels';
 
-const VisitorMap = dynamic(() => import('@/components/ui/VisitorMap'), { ssr: false });
-
-export default function Sites() {
-    const { user, loading: authLoading, refreshUser } = useAuth();
-    const [sites, setSites] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
-    const [showModal, setShowModal] = useState(false);
-    const [name, setName] = useState('');
-    const [domain, setDomain] = useState('');
-    const [error, setError] = useState('');
-    const [view, setView] = useState('sites');
-    const router = useRouter();
-
-    const fetchSites = useCallback(async () => {
-        setLoadError('');
-        setLoading(true);
-        try {
-            const res = await fetch('/api/sites', { credentials: 'same-origin' });
-            if (res.status === 401) {
-                await refreshUser();
-                setLoadError('session');
-                setSites([]);
-                return;
-            }
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                setLoadError(data.error || 'Failed to load sites');
-                setSites([]);
-                return;
-            }
-            const data = await res.json();
-            setSites(data.sites || []);
-        } catch {
-            setLoadError('Could not load sites. Check your connection and try again.');
-            setSites([]);
-        } finally {
-            setLoading(false);
-        }
-    }, [refreshUser]);
-
-    useEffect(() => {
-        if (authLoading) return;
-        if (!user) {
-            setLoading(false);
-            setSites([]);
-            return;
-        }
-        fetchSites();
-    }, [authLoading, user, fetchSites]);
-
-    const handleCreate = async (e) => {
-        e.preventDefault();
-        setError('');
-        try {
-            const res = await fetch('/api/sites', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, domain }),
-            });
-            const text = await res.text();
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch {
-                throw new Error(text.startsWith('Internal') ? 'Server error — try again in a moment' : text.slice(0, 120));
-            }
-            if (!res.ok) throw new Error(data.error || 'Request failed');
-            setShowModal(false);
-            setName('');
-            setDomain('');
-            fetchSites();
-            router.push(`/analytics/${data.site.id}/settings`);
-        } catch (err) {
-            setError(err.message);
-        }
-    };
-
-    if (view === 'overview') {
-        return (
-            <>
-                <Head><title>Overview - Traffic Source</title></Head>
-                <ProtectedRoute>
-                    <OverviewDashboard onClose={() => setView('sites')} />
-                </ProtectedRoute>
-            </>
-        );
-    }
-
-    return (
-        <>
-            <Head>
-                <title>Sites - Traffic Source</title>
-            </Head>
-            <DashboardLayout>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <h2 className="page-title" style={{ marginBottom: 0 }}>Sites</h2>
-                        <button
-                            className="btn-ghost"
-                            onClick={() => setView('overview')}
-                            title="Overview"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border-light)' }}
-                        >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="2" y1="12" x2="22" y2="12" />
-                                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                            </svg>
-                            Live
-                        </button>
-                    </div>
-                    <button
-                        className="btn btn-primary"
-                        onClick={() => setShowModal(true)}
-                    >
-                        Add Site
-                    </button>
-                </div>
-
-                {view === 'sites' && (loading || authLoading) ? (
-                    <div className="loading-inline">
-                        <div className="loading-spinner" />
-                    </div>
-                ) : view === 'sites' && loadError ? (
-                    <div className="empty-state">
-                        <h3>{loadError === 'session' ? 'Session expired' : 'Could not load sites'}</h3>
-                        <p style={{ marginBottom: 16 }}>
-                            {loadError === 'session'
-                                ? 'Sign in again to see your sites.'
-                                : loadError}
-                        </p>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                            <button type="button" className="btn btn-primary" onClick={() => fetchSites()}>
-                                Try again
-                            </button>
-                            {loadError === 'session' && (
-                                <Link href="/login" className="btn btn-secondary">
-                                    Sign in
-                                </Link>
-                            )}
-                        </div>
-                    </div>
-                ) : view === 'sites' && sites.length === 0 ? (
-                    <div className="empty-state">
-                        <h3>No sites yet</h3>
-                        <p>Add your first site to start tracking analytics.</p>
-                        <button
-                            className="btn btn-primary"
-                            onClick={() => setShowModal(true)}
-                        >
-                            Add Site
-                        </button>
-                    </div>
-                ) : view === 'sites' ? (
-                    <div className="sites-list">
-                        {[...sites]
-                            .map((site) => {
-                                // Pad hourly to always have 24 entries for consistent bar widths
-                                const hourlyMap = {};
-                                for (const h of site.hourly) hourlyMap[h.hour] = h;
-                                const now = new Date();
-                                const padded = [];
-                                for (let i = 23; i >= 0; i--) {
-                                    const d = new Date(now.getTime() - i * 3600000);
-                                    const key = d.toISOString().slice(0, 13).replace('T', ' ') + ':00';
-                                    padded.push(hourlyMap[key] || { hour: key, pageviews: 0, visitors: 0 });
-                                }
-                                return {
-                                    ...site,
-                                    hourly: padded,
-                                    totalPageviews: site.hourly.reduce((sum, h) => sum + h.pageviews, 0),
-                                    totalVisitors: site.hourly.reduce((sum, h) => sum + h.visitors, 0),
-                                };
-                            })
-                            .sort((a, b) => b.totalPageviews - a.totalPageviews)
-                            .map((site) => {
-                                const { totalPageviews, totalVisitors } = site;
-                                const formatVisitors = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}K` : n.toString());
-                                return (
-                                    <div
-                                        key={site.id}
-                                        className="site-card"
-                                        onClick={() => router.push(`/analytics/${site.id}`)}
-                                    >
-                                        <div className="site-card-header">
-                                            <img
-                                                className="site-card-favicon"
-                                                src={`https://www.google.com/s2/favicons?domain=${site.domain}&sz=64`}
-                                                alt=""
-                                                width={24}
-                                                height={24}
-                                                onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                                            />
-                                            <div className="site-card-info">
-                                                <div className="site-card-name">{site.name}</div>
-                                                <div className="site-card-domain">{site.domain}</div>
-                                            </div>
-                                            <button
-                                                className="site-card-menu"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    router.push(`/analytics/${site.id}/settings`);
-                                                }}
-                                                aria-label="Site settings"
-                                            >
-                                                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                                                    <circle cx="8" cy="3" r="1.5" />
-                                                    <circle cx="8" cy="8" r="1.5" />
-                                                    <circle cx="8" cy="13" r="1.5" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                        <div className="site-card-chart">
-                                            {site.hourly.length > 0 ? (
-                                                <ResponsiveContainer width="100%" height="100%">
-                                                    <AreaChart data={site.hourly} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-                                                        <YAxis domain={[0, 'dataMax']} hide />
-                                                        <Area
-                                                            type="monotone"
-                                                            dataKey="visitors"
-                                                            stroke="var(--accent)"
-                                                            fill="var(--accent)"
-                                                            fillOpacity={0.08}
-                                                            strokeWidth={1.5}
-                                                            dot={false}
-                                                            isAnimationActive={false}
-                                                        />
-                                                    </AreaChart>
-                                                </ResponsiveContainer>
-                                            ) : (
-                                                <span className="site-card-nodata">No data</span>
-                                            )}
-                                        </div>
-                                        <div className="site-card-footer">
-                                            <div className="site-card-stat">
-                                                <div className="site-card-stat-value">{formatVisitors(totalVisitors)}</div>
-                                                <div className="site-card-stat-label">Visitors</div>
-                                            </div>
-                                            <div className="site-card-stat">
-                                                <div className="site-card-stat-value">{formatVisitors(totalPageviews)}</div>
-                                                <div className="site-card-stat-label">Pageviews</div>
-                                            </div>
-                                            <div className="site-card-period">24h</div>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                    </div>
-                ) : null}
-
-                {/* Add Site Modal */}
-                {showModal && (
-                    <div
-                        className="modal-overlay"
-                        onClick={() => setShowModal(false)}
-                    >
-                        <div
-                            className="modal"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="modal-header">
-                                <h2>Add Site</h2>
-                                <button onClick={() => setShowModal(false)}>x</button>
-                            </div>
-                            <form onSubmit={handleCreate}>
-                                <div className="modal-body">
-                                    {error && <div className="auth-error">{error}</div>}
-                                    <div className="form-group">
-                                        <label>Site Name</label>
-                                        <input
-                                            type="text"
-                                            value={name}
-                                            onChange={(e) => setName(e.target.value)}
-                                            placeholder="My Website"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="form-group">
-                                        <label>Domain</label>
-                                        <input
-                                            type="text"
-                                            value={domain}
-                                            onChange={(e) => setDomain(e.target.value)}
-                                            placeholder="example.com"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-                                <div className="modal-footer">
-                                    <button
-                                        type="button"
-                                        className="btn btn-secondary"
-                                        onClick={() => setShowModal(false)}
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        className="btn btn-primary"
-                                    >
-                                        Add Site
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                )}
-            </DashboardLayout>
-        </>
-    );
-}
-
-const SITE_COLORS = [
-    { background: 'rgba(59,130,246,0.12)', color: '#3b82f6' },
-    { background: 'rgba(168,85,247,0.12)', color: '#a855f7' },
-    { background: 'rgba(236,72,153,0.12)', color: '#ec4899' },
-    { background: 'rgba(245,158,11,0.12)', color: '#f59e0b' },
-    { background: 'rgba(16,185,129,0.12)', color: '#10b981' },
-    { background: 'rgba(239,68,68,0.12)', color: '#ef4444' },
-    { background: 'rgba(6,182,212,0.12)', color: '#06b6d4' },
-    { background: 'rgba(99,102,241,0.12)', color: '#6366f1' },
+const PERIODS = [
+  { value: '7d', label: '7D' },
+  { value: '30d', label: '30D' },
+  { value: '90d', label: '90D' },
+  { value: '12m', label: '12M' },
 ];
 
-function getSiteColor(siteId) {
-    return SITE_COLORS[(siteId || 0) % SITE_COLORS.length];
+const COMPARE = [
+  { value: 'previous', label: 'Previous period' },
+  { value: 'year', label: 'Same dates last year' },
+  { value: 'none', label: 'No comparison' },
+];
+
+const DEVICES = [
+  { value: '', label: 'All devices' },
+  { value: 'desktop', label: 'Desktop' },
+  { value: 'mobile', label: 'Mobile' },
+  { value: 'tablet', label: 'Tablet' },
+];
+
+// What to type in "Add product" for each kind.
+const KIND_HINTS = {
+  website: { label: 'Domain', placeholder: 'example.com' },
+  chrome_extension: { label: 'Extension ID or store link', placeholder: 'chromewebstore.google.com/detail/…' },
+  cal_link: { label: 'Booking link', placeholder: 'cal.com/you/30min' },
+  ios_app: { label: 'App Store link or bundle ID', placeholder: 'apps.apple.com/app/id…' },
+  android_app: { label: 'Play Store package', placeholder: 'com.example.app' },
+};
+
+const CHANNEL_COLORS = {
+  Direct: 'var(--chart-3)',
+  'Organic search': 'var(--chart-1)',
+  'AI assistants': 'var(--chart-4)',
+  Social: 'var(--chart-2)',
+  Referral: 'var(--chart-5)',
+  Email: 'var(--chart-6)',
+  Paid: 'var(--swatch-signal)',
+  'Other campaigns': 'var(--rule-table)',
+};
+const ASSISTANT_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-6)', 'var(--chart-3)'];
+
+const QUERY_KEYS = ['period', 'from', 'to', 'compare', 'kind', 'channel_group', 'device', 'exclude_internal'];
+
+const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
+
+function fmtChange(pct) {
+  if (pct === null || pct === undefined) return 'New';
+  const sign = pct > 0 ? '+' : pct < 0 ? '−' : '';
+  return `${sign}${Math.abs(pct).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
 }
 
-function OverviewDashboard({ onClose }) {
-    const { user, loading: authLoading, refreshUser } = useAuth();
-    const [data, setData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
-    const [showPayments, setShowPayments] = useState(false);
-    const intervalRef = useRef(null);
+function fmtDay(iso, withYear = false) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+}
 
-    const fetchData = useCallback(async () => {
-        try {
-            const res = await fetch('/api/overview', { credentials: 'same-origin' });
-            if (res.status === 401) {
-                await refreshUser();
-                setLoadError('session');
-                setData(null);
-                return;
-            }
-            if (!res.ok) {
-                setLoadError('Failed to load overview');
-                setData(null);
-                return;
-            }
-            setLoadError('');
-            setData(await res.json());
-        } catch {
-            setLoadError('Could not load overview');
-            setData(null);
-        } finally {
-            setLoading(false);
-        }
-    }, [refreshUser]);
+export default function Portfolio() {
+  const [live, setLive] = useState(false);
 
-    useEffect(() => {
-        if (authLoading || !user) return;
-        setLoading(true);
-        fetchData();
-        intervalRef.current = setInterval(fetchData, 15000);
-        return () => clearInterval(intervalRef.current);
-    }, [authLoading, user, fetchData]);
-
-    if (loading || authLoading) {
-        return (
-            <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                <div className="loading-spinner" />
-            </div>
-        );
-    }
-
-    if (loadError || !data) {
-        return (
-            <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, flexDirection: 'column', gap: 12, padding: 24 }}>
-                <p>{loadError === 'session' ? 'Session expired. Sign in again.' : loadError || 'No data'}</p>
-                <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className="btn btn-primary" onClick={() => { setLoading(true); fetchData(); }}>Try again</button>
-                    <button type="button" className="btn btn-secondary" onClick={onClose}>Back to sites</button>
-                </div>
-            </div>
-        );
-    }
-
-    const formatAmount = (cents) => `$${(cents / 100).toFixed(2)}`;
-    const formatTime = (ts) => {
-        const d = new Date(ts + (ts.includes('Z') ? '' : 'Z'));
-        const now = new Date();
-        const diff = Math.floor((now - d) / 1000);
-        if (diff < 60) return `${diff}s ago`;
-        if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-        return d.toLocaleDateString();
-    };
-
+  if (live) {
     return (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--bg)', zIndex: 100, display: 'grid', gridTemplateColumns: '320px 1fr', overflow: 'hidden' }}>
-
-            {/* ── Left: Live Visitors ── */}
-            <div style={{ borderRight: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="realtime-dot" />
-                        <span style={{ fontSize: 13, fontWeight: 600 }}>{data.activeUsers.length} live</span>
-                    </div>
-                    <button onClick={onClose} className="btn-ghost" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border-light)' }}>
-                        Back
-                    </button>
-                </div>
-                <div style={{ flex: 1, overflowY: 'auto' }}>
-                    {data.activeUsers.length === 0 ? (
-                        <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-                            No active visitors right now
-                        </div>
-                    ) : (
-                        data.activeUsers.map((u, i) => (
-                            <div
-                                key={i}
-                                style={{
-                                    padding: '10px 16px',
-                                    borderBottom: '1px solid var(--border-light)',
-                                    display: 'flex',
-                                    gap: 10,
-                                    animation: 'fadeIn 0.3s ease',
-                                }}
-                            >
-                                <VisitorAvatar visitorId={u.visitor_id} size={32} />
-                                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                                    {/* Row 1: Country */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                                        {u.country && <CountryFlag code={u.country} size="s" />}
-                                        <span style={{ fontWeight: 600, fontSize: 12 }}>
-                                            {u.country ? getCountryName(u.country) : 'Unknown'}
-                                        </span>
-                                    </div>
-                                    {/* Row 2: Page path */}
-                                    <div style={{ fontSize: 11, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', opacity: 0.7 }}>
-                                        {u.current_page || '/'}
-                                    </div>
-                                    {/* Row 3: Tags */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)', background: 'var(--bg-card-hover)', padding: '1px 6px', borderRadius: 4 }}>
-                                            <TechIcon type="browser" name={u.browser} />
-                                            {u.browser || 'Unknown'}
-                                        </span>
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)', background: 'var(--bg-card-hover)', padding: '1px 6px', borderRadius: 4 }}>
-                                            <TechIcon type="device" name={u.device_type} />
-                                            {u.device_type || 'Desktop'}
-                                        </span>
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, color: 'var(--text-muted)', background: 'var(--bg-card-hover)', padding: '1px 6px', borderRadius: 4 }}>
-                                            {u.source}
-                                        </span>
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, padding: '1px 6px', borderRadius: 4, ...getSiteColor(u.site_id) }}>
-                                            {u.site_domain && (
-                                                <img
-                                                    src={`https://www.google.com/s2/favicons?domain=${u.site_domain}&sz=32`}
-                                                    alt=""
-                                                    width={10}
-                                                    height={10}
-                                                    style={{ borderRadius: 2 }}
-                                                    onError={(e) => { e.target.style.display = 'none'; }}
-                                                />
-                                            )}
-                                            {u.site_name}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
-            </div>
-
-            {/* ── Right: Full Map ── */}
-            <div style={{ position: 'relative', overflow: 'hidden' }}>
-                <VisitorMap
-                    countries={data.countries}
-                    activeUsers={data.activeUsers}
-                />
-
-                {/* ── Payments Widget (bottom-right, like realtime card) ── */}
-                <div style={{
-                    position: 'absolute',
-                    bottom: 20,
-                    right: 20,
-                    zIndex: 10,
-                    width: 320,
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 10,
-                    boxShadow: '0 4px 24px rgba(0,0,0,0.15)',
-                    overflow: 'hidden',
-                }}>
-                    <button
-                        onClick={() => setShowPayments(!showPayments)}
-                        style={{
-                            width: '100%',
-                            padding: '10px 16px',
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            color: 'var(--text)',
-                            fontSize: 13,
-                            fontWeight: 600,
-                        }}
-                    >
-                        <span>Payments</span>
-                        <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                            {data.recentPayments.length} recent
-                            <span style={{ marginLeft: 6 }}>{showPayments ? '\u25BC' : '\u25B2'}</span>
-                        </span>
-                    </button>
-
-                    {showPayments && data.recentPayments.length > 0 && (
-                        <div style={{ maxHeight: 280, overflowY: 'auto', borderTop: '1px solid var(--border-light)' }}>
-                            {data.recentPayments.slice(0, 8).map((p, i) => (
-                                <div
-                                    key={p.id || i}
-                                    style={{
-                                        padding: '8px 16px',
-                                        borderBottom: '1px solid var(--border-light)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 10,
-                                        fontSize: 12,
-                                        animation: i === 0 ? 'fadeIn 0.5s ease' : undefined,
-                                    }}
-                                >
-                                    <span style={{ fontWeight: 700, color: 'var(--success, #22c55e)', minWidth: 60 }}>
-                                        {formatAmount(p.amount)}
-                                    </span>
-                                    <span style={{ flex: 1, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                        {p.stripe_customer_email || p.site_name}
-                                    </span>
-                                    <span style={{ fontSize: 10, color: 'var(--text-muted)', flexShrink: 0 }}>
-                                        {formatTime(p.created_at)}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
+      <>
+        <Head>
+          <title>{pageTitle('Live')}</title>
+        </Head>
+        <ProtectedRoute>
+          <LiveOverview onClose={() => setLive(false)} />
+        </ProtectedRoute>
+      </>
     );
+  }
+
+  return (
+    <>
+      <Head>
+        <title>{pageTitle('Portfolio')}</title>
+      </Head>
+      <DashboardLayout bare>
+        <PortfolioSheet onLive={() => setLive(true)} />
+      </DashboardLayout>
+    </>
+  );
+}
+
+function PortfolioSheet({ onLive }) {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState({ key: 'sessions', dir: 'desc' });
+  const [custom, setCustom] = useState(null);
+  const [adding, setAdding] = useState(false);
+
+  // Filters live in the URL so a view can be bookmarked or shared.
+  const params = useMemo(() => {
+    const p = {};
+    for (const key of QUERY_KEYS) {
+      const v = router.query[key];
+      if (typeof v === 'string' && v) p[key] = v;
+    }
+    return p;
+  }, [router.query]);
+  const paramKey = JSON.stringify(params);
+
+  const setParams = useCallback(
+    (next) => {
+      const query = { ...params, ...next };
+      for (const k of Object.keys(query)) if (query[k] === '' || query[k] == null) delete query[k];
+      router.replace({ pathname: router.pathname, query }, undefined, { shallow: true });
+    },
+    [params, router]
+  );
+
+  const load = useCallback(async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/portfolio?${new URLSearchParams(JSON.parse(paramKey))}`, { credentials: 'same-origin' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not load the portfolio');
+      setData(body);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [paramKey]);
+
+  useEffect(() => {
+    if (!router.isReady || authLoading || !user) return;
+    load();
+  }, [router.isReady, authLoading, user, load]);
+
+  const period = params.from && params.to ? 'custom' : params.period || '30d';
+  const compare = params.compare || 'previous';
+  const excludeInternal = params.exclude_internal !== '0';
+
+  const products = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    const rows = q ? data.products.filter((p) => `${p.name} ${p.domain} ${p.kind_label}`.toLowerCase().includes(q)) : [...data.products];
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    rows.sort((a, b) => {
+      if (sort.key === 'name') return dir * a.name.localeCompare(b.name);
+      const av = a[sort.key] ?? -Infinity;
+      const bv = b[sort.key] ?? -Infinity;
+      return dir * (av - bv) || a.name.localeCompare(b.name);
+    });
+    return rows;
+  }, [data, search, sort]);
+
+  const toggleSort = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
+  const sortMark = (key) => (sort.key === key ? (sort.dir === 'desc' ? ' ↓' : ' ↑') : '');
+  const ariaSort = (key) => (sort.key === key ? (sort.dir === 'desc' ? 'descending' : 'ascending') : undefined);
+
+  const win = data?.window;
+  const rangeText = win ? `${fmtDay(win.from)} to ${fmtDay(win.to, true)}` : '';
+  const kicker = period === 'custom' ? 'Custom range' : `Last ${{ '7d': '7 days', '30d': '30 days', '90d': '90 days', '12m': '12 months' }[period] || '30 days'}`;
+  const presentKinds = data ? Object.keys(SITE_KINDS).filter((k) => data.kinds[k]) : [];
+  const t = data?.totals;
+
+  const openCustom = () => {
+    if (custom) return setCustom(null);
+    setCustom({ from: params.from || win?.from || '', to: params.to || win?.to || '' });
+  };
+
+  return (
+    <>
+      <div className="sp-row sp-head">
+        <div className="sp-head-text">
+          <div className="sp-kicker">01 / Portfolio / {kicker}</div>
+          <h1 className="sp-display">Everything you ship, on one sheet</h1>
+        </div>
+        <p className="sp-head-aside">
+          {rangeText ? `${rangeText}. ` : ''}
+          {excludeInternal ? 'Internal and QA traffic excluded. ' : 'Internal traffic included. '}
+          Search Console lags two days, so its numbers end on {data ? fmtDay(data.search_window.to) : '…'}.
+        </p>
+        <span className="sp-dot is-left" style={{ top: 30 }} />
+        <span className="sp-dot is-right" style={{ top: 30 }} />
+      </div>
+
+      <form className="sp-row sp-filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
+        <fieldset className="sp-field is-wide">
+          <legend className="sp-meta">Date range</legend>
+          <div className="sp-chips">
+            {PERIODS.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                className="sp-chip"
+                aria-pressed={period === p.value}
+                onClick={() => {
+                  setCustom(null);
+                  setParams({ period: p.value === '30d' ? '' : p.value, from: '', to: '' });
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+            <button type="button" className="sp-chip" aria-pressed={period === 'custom'} aria-expanded={!!custom} onClick={openCustom}>
+              Custom &gt;
+            </button>
+          </div>
+          {custom && (
+            <div className="sp-range">
+              <label className="sp-meta">
+                From <input type="date" value={custom.from} max={custom.to || undefined} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+              </label>
+              <label className="sp-meta">
+                To <input type="date" value={custom.to} min={custom.from || undefined} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+              </label>
+              <button
+                type="button"
+                className="sp-chip"
+                aria-pressed="true"
+                disabled={!custom.from || !custom.to || custom.from > custom.to}
+                onClick={() => {
+                  setParams({ from: custom.from, to: custom.to, period: '' });
+                  setCustom(null);
+                }}
+              >
+                Apply
+              </button>
+            </div>
+          )}
+        </fieldset>
+        <div className="sp-field">
+          <label className="sp-meta" htmlFor="pf-compare">
+            Compare with
+          </label>
+          <select id="pf-compare" className="sp-select" value={compare} onChange={(e) => setParams({ compare: e.target.value === 'previous' ? '' : e.target.value })}>
+            {COMPARE.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <fieldset className="sp-field is-wide">
+          <legend className="sp-meta">Kind</legend>
+          <div className="sp-chips">
+            <button type="button" className="sp-chip" aria-pressed={!params.kind} onClick={() => setParams({ kind: '' })}>
+              All {data ? data.kinds.all : ''}
+            </button>
+            {presentKinds.map((k) => (
+              <button key={k} type="button" className="sp-chip" aria-pressed={params.kind === k} onClick={() => setParams({ kind: k })}>
+                {SITE_KINDS[k]} {data.kinds[k]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="sp-field">
+          <label className="sp-meta" htmlFor="pf-channel">
+            Channel
+          </label>
+          <select id="pf-channel" className="sp-select" value={params.channel_group || ''} onChange={(e) => setParams({ channel_group: e.target.value })}>
+            <option value="">All channels</option>
+            {CHANNEL_NAMES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <label className="sp-meta" htmlFor="pf-device">
+            Device
+          </label>
+          <select id="pf-device" className="sp-select" value={params.device || ''} onChange={(e) => setParams({ device: e.target.value })}>
+            {DEVICES.map((d) => (
+              <option key={d.value} value={d.value}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+          <label className="sp-meta sp-check">
+            <input type="checkbox" checked={excludeInternal} onChange={(e) => setParams({ exclude_internal: e.target.checked ? '' : '0' })} />
+            Exclude internal traffic
+          </label>
+        </div>
+      </form>
+
+      {error ? (
+        <div className="sp-row sp-section">
+          <h2 className="sp-h2">The sheet didn&apos;t load</h2>
+          <p className="sp-muted" style={{ margin: '10px 0 16px' }}>{error}</p>
+          <button type="button" className="btn btn-primary" onClick={load}>
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
+        <div className="sp-row sp-section">
+          <div className="loading-inline">
+            <div className="loading-spinner" />
+          </div>
+        </div>
+      ) : (
+        <div style={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
+          <div className="sp-row sp-stats">
+            <div className="sp-stat">
+              <span className="sp-meta">Sessions</span>
+              <b>{fmt(t.sessions)}</b>
+              <span className="sp-meta sp-muted">
+                {t.prev_sessions == null ? `${fmt(t.visitors)} visitors` : (
+                  <>
+                    <span className={t.change_pct > 0 ? 'sp-up' : t.change_pct < 0 ? 'sp-down' : ''}>{fmtChange(t.change_pct)}</span> vs {fmt(t.prev_sessions)}
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="sp-stat">
+              <span className="sp-meta">Search clicks</span>
+              <b>{fmt(t.search_clicks)}</b>
+              <span className="sp-meta sp-muted">
+                {t.search_clicks == null ? (
+                  <Link className="sp-link" href="/settings">
+                    Connect Search Console &gt;&gt;&gt;
+                  </Link>
+                ) : (
+                  `${fmt(t.search_impressions)} impressions`
+                )}
+              </span>
+            </div>
+            <div className="sp-stat">
+              <span className="sp-meta">AI-assistant sessions</span>
+              <b>{fmt(t.ai_sessions)}</b>
+              <span className="sp-meta sp-muted">{t.ai_share_pct}% of sessions</span>
+            </div>
+            <div className="sp-stat">
+              <span className="sp-meta">Products tracking</span>
+              <b>
+                {t.tracking} / {t.products}
+              </b>
+              <span className="sp-meta sp-muted">{t.products - t.tracking ? `${t.products - t.tracking} without visits` : 'All reporting'}</span>
+            </div>
+          </div>
+
+          <div className="sp-row sp-split">
+            <section style={{ flex: '999 1 560px' }} aria-labelledby="pf-trend">
+              <div className="sp-section-head" style={{ marginBottom: 0 }}>
+                <h2 id="pf-trend" className="sp-h2">
+                  Sessions per day
+                </h2>
+                <TrendNote daily={data.daily} />
+              </div>
+              <AreaChart daily={data.daily} />
+            </section>
+            <section style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 16 }} aria-labelledby="pf-ai">
+              <div className="sp-kicker">02 / AI visibility</div>
+              <h2 id="pf-ai" className="sp-h2">
+                Who the assistants send
+              </h2>
+              {data.ai.by_assistant.length === 0 ? (
+                <p className="sp-muted" style={{ margin: 0 }}>
+                  No visits from ChatGPT, Perplexity, Gemini, Claude or the others in this range.
+                </p>
+              ) : (
+                <>
+                  <div
+                    className="sp-stackbar"
+                    role="img"
+                    aria-label={data.ai.by_assistant.map((a) => `${a.name} ${a.sessions} sessions`).join(', ')}
+                  >
+                    {data.ai.by_assistant.map((a, i) => (
+                      <i key={a.name} style={{ flex: `${a.sessions} 0 0`, background: ASSISTANT_COLORS[i % ASSISTANT_COLORS.length] }} />
+                    ))}
+                  </div>
+                  <ul className="sp-legend sp-meta">
+                    {data.ai.by_assistant.map((a, i) => (
+                      <li key={a.name}>
+                        <i style={{ background: ASSISTANT_COLORS[i % ASSISTANT_COLORS.length] }} />
+                        {a.name} {a.sessions}
+                      </li>
+                    ))}
+                  </ul>
+                  <ul className="sp-list">
+                    {data.ai.top.map((r) => (
+                      <li key={`${r.site_id}-${r.assistant}-${r.entry_page}`}>
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <Link href={`/analytics/${r.site_id}?ai_assistant=${encodeURIComponent(r.assistant)}`} style={{ fontWeight: 700 }}>
+                            {r.site_name}
+                          </Link>{' '}
+                          · {r.entry_page} <span className="sp-meta sp-muted">&nbsp;{r.assistant}</span>
+                        </span>
+                        <span className="sp-meta">{r.sessions}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          </div>
+
+          {data.channels.length > 0 && (
+            <div className="sp-row" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="sp-meta">Channel mix</div>
+              <div className="sp-stackbar" role="img" aria-label={data.channels.map((c) => `${c.name} ${c.share_pct}%`).join(', ')}>
+                {data.channels.map((c) => (
+                  <i key={c.name} style={{ flex: `${c.sessions} 0 0`, background: CHANNEL_COLORS[c.name] || 'var(--chart-3)' }} />
+                ))}
+              </div>
+              <ul className="sp-legend sp-meta">
+                {data.channels.map((c) => (
+                  <li key={c.name}>
+                    <i style={{ background: CHANNEL_COLORS[c.name] || 'var(--chart-3)' }} />
+                    <button
+                      type="button"
+                      className="sp-th-btn"
+                      onClick={() => setParams({ channel_group: params.channel_group === c.name ? '' : c.name })}
+                      aria-pressed={params.channel_group === c.name}
+                      title={`Show only ${c.name}`}
+                    >
+                      {c.name} {c.share_pct}%
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <section className="sp-row sp-section" aria-labelledby="pf-products">
+            <div className="sp-section-head">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="sp-kicker">03 / Products</div>
+                <h2 id="pf-products" className="sp-display">
+                  Every product, ranked
+                </h2>
+              </div>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <label className="sp-meta" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  Find a product
+                  <input className="sp-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or domain" style={{ width: 240 }} />
+                </label>
+                <button type="button" className="btn btn-secondary" onClick={onLive}>
+                  Live now
+                </button>
+                <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+                  Add product
+                </button>
+              </div>
+            </div>
+
+            {data.products.length === 0 ? (
+              <div className="empty-state">
+                <h3>{data.kinds.all ? 'No products of this kind' : 'Nothing tracked yet'}</h3>
+                <p>Add a website, Chrome extension, Cal.com link or app to start.</p>
+                <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+                  Add product
+                </button>
+              </div>
+            ) : (
+              <div className="sp-table-wrap">
+                <table className="sp-table" style={{ minWidth: 980 }}>
+                  <thead>
+                    <tr className="sp-meta">
+                      <th scope="col" aria-sort={ariaSort('name')} style={{ width: '24%' }}>
+                        <button type="button" className="sp-th-btn" onClick={() => toggleSort('name')}>
+                          Product{sortMark('name')}
+                        </button>
+                      </th>
+                      <th scope="col">Kind</th>
+                      {[
+                        ['sessions', 'Sessions'],
+                        ['change_pct', 'vs prev'],
+                        ['search_clicks', 'Search clicks'],
+                        ['ai_sessions', 'AI sessions'],
+                        ['bounce_rate', 'Bounce'],
+                      ].map(([key, label]) => (
+                        <th key={key} scope="col" className="is-num" aria-sort={ariaSort(key)}>
+                          <button type="button" className="sp-th-btn" onClick={() => toggleSort(key)}>
+                            {label}
+                            {sortMark(key)}
+                          </button>
+                        </th>
+                      ))}
+                      <th scope="col" style={{ width: '22%' }}>
+                        Top channels
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {products.map((p) => (
+                      <ProductRow key={p.id} p={p} compare={compare} onOpen={() => router.push(`/analytics/${p.id}`)} />
+                    ))}
+                    {products.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="sp-muted">
+                          No product matches “{search}”.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {adding && <AddProduct onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+function ProductRow({ p, compare, onOpen }) {
+  const noData = p.status === 'no_data';
+  return (
+    <tr className={`is-link${noData ? ' is-pending' : ''}`} onClick={onOpen}>
+      <th scope="row" style={{ fontWeight: 400 }}>
+        <Link href={`/analytics/${p.id}`} className="sp-name" onClick={(e) => e.stopPropagation()}>
+          {p.name}
+        </Link>
+        <div className="sp-meta sp-muted" style={{ fontSize: 12 }}>
+          {p.domain}
+        </div>
+      </th>
+      <td className="sp-meta">{p.kind_label}</td>
+      <td className="sp-meta is-num" style={{ fontSize: 18 }}>
+        {fmt(p.sessions)}
+      </td>
+      <td className={`sp-meta is-num ${p.change_pct > 0 ? 'sp-up' : p.change_pct < 0 ? 'sp-down' : ''}`}>
+        {compare === 'none' || noData ? '—' : fmtChange(p.change_pct)}
+      </td>
+      <td className="sp-meta is-num">{fmt(p.search_clicks)}</td>
+      <td className="sp-meta is-num">{p.ai_sessions || (noData ? '—' : 0)}</td>
+      <td className="sp-meta is-num">{noData ? '—' : `${p.bounce_rate}%`}</td>
+      <td>
+        {noData ? (
+          <Link className="sp-link" href={`/analytics/${p.id}/settings`} onClick={(e) => e.stopPropagation()}>
+            {p.kind === 'website' ? 'No visits yet: check the snippet' : 'Set up tracking'} &gt;&gt;&gt;
+          </Link>
+        ) : (
+          p.top_channels.map((c) => `${c.name} ${Math.round(c.share_pct)}%`).join(' · ')
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function TrendNote({ daily }) {
+  if (!daily.length) return null;
+  const peak = daily.reduce((a, b) => (b.sessions > a.sessions ? b : a), daily[0]);
+  if (!peak.sessions) return <span className="sp-meta sp-muted">No sessions in this range</span>;
+  return (
+    <span className="sp-meta sp-muted">
+      All products · peak {peak.sessions} on {fmtDay(peak.date)}
+    </span>
+  );
+}
+
+function AreaChart({ daily }) {
+  if (!daily.length) return null;
+  const W = 1000;
+  const H = 200;
+  const max = Math.max(1, ...daily.map((d) => d.sessions));
+  const step = daily.length > 1 ? W / (daily.length - 1) : W;
+  const pts = daily.map((d, i) => [daily.length > 1 ? i * step : W / 2, H - (d.sessions / max) * (H - 12)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const mid = daily[Math.floor(daily.length / 2)];
+  const label = `Daily sessions across all products, between ${Math.min(...daily.map((d) => d.sessions))} and ${max} a day`;
+  return (
+    <>
+      <svg className="sp-area" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        <line x1="0" x2={W} y1={H} y2={H} stroke="var(--rule)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--rule-table)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="var(--chart-1)" />
+        <path d={line} fill="none" stroke="var(--chart-5)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        {daily.map((d, i) => (
+          <rect key={d.date} x={Math.max(0, pts[i][0] - step / 2)} y="0" width={step} height={H} fill="transparent">
+            <title>{`${fmtDay(d.date, true)}: ${d.sessions} sessions`}</title>
+          </rect>
+        ))}
+      </svg>
+      <div className="sp-axis sp-meta">
+        <span>{fmtDay(daily[0].date)}</span>
+        <span>{fmtDay(mid.date)}</span>
+        <span>{fmtDay(daily[daily.length - 1].date)}</span>
+      </div>
+    </>
+  );
+}
+
+function AddProduct({ onClose }) {
+  const router = useRouter();
+  const [kind, setKind] = useState('website');
+  const [name, setName] = useState('');
+  const [domain, setDomain] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const hint = KIND_HINTS[kind];
+
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const res = await fetch('/api/sites', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, domain, kind }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not add the product');
+      await invalidateSites();
+      router.push(`/analytics/${body.site.id}/settings`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="add-product-title" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2 id="add-product-title">Add a product</h2>
+          <button type="button" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <form onSubmit={submit}>
+          <div className="modal-body">
+            {error && <div className="auth-error">{error}</div>}
+            <div className="form-group">
+              <label htmlFor="ap-kind">Kind</label>
+              <select id="ap-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                {Object.entries(SITE_KINDS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="ap-name">Name</label>
+              <input id="ap-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="My product" required autoFocus />
+            </div>
+            <div className="form-group">
+              <label htmlFor="ap-domain">{hint.label}</label>
+              <input id="ap-domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder={hint.placeholder} required />
+            </div>
+            {kind !== 'website' && (
+              <p className="sp-muted" style={{ fontSize: 13, margin: 0 }}>
+                The product gets its own sheet now. Its tracking snippet and store connection are in its settings.
+              </p>
+            )}
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {busy ? 'Adding…' : 'Add product'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }
