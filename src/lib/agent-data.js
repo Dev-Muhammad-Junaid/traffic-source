@@ -3,7 +3,7 @@
  * a db client and returns plain JSON-ready objects with short keys, rounded
  * numbers and capped lists, so an agent can read a week of data in one call.
  */
-import { buildInternalExclusion } from './session-filters';
+import { buildSessionFilters } from './session-filters';
 import { channelSql, aiAssistantSql, classifyAiAssistant } from './channels';
 
 export const MAX_DAYS = 90;
@@ -68,15 +68,25 @@ export function searchWindows(days, now = new Date(), lagDays = 2) {
   return { current: { from, to }, previous: { from: prevFrom, to: prevTo } };
 }
 
-function internalWhere(excludeInternal, alias) {
-  if (!excludeInternal) return '';
-  const { clauses } = buildInternalExclusion(alias);
-  return clauses.length ? ' AND ' + clauses.join(' AND ') : '';
+/** Filters an agent may pass, mapped to the dashboard's session filters. */
+export const AGENT_FILTER_KEYS = ['channel_group', 'ai_assistant', 'channel', 'country', 'city', 'device', 'browser', 'os', 'entry_page'];
+
+/**
+ * WHERE fragment (starting with " AND ") plus its bound params, built with the
+ * same code the dashboard uses, so agent numbers match what you see on screen.
+ */
+export function buildFilter(excludeInternal, filters = {}, alias = '') {
+  const query = { exclude_internal: excludeInternal ? '1' : '0' };
+  for (const key of AGENT_FILTER_KEYS) {
+    if (filters[key] != null && filters[key] !== '') query[key] = String(filters[key]);
+  }
+  const { clauses, params } = buildSessionFilters(query, alias, { siteId: null });
+  return { sql: clauses.length ? ' AND ' + clauses.join(' AND ') : '', params };
 }
 
 // ───── traffic (first-party tracker) ─────
 
-async function sessionTotals(db, siteId, win, xi) {
+async function sessionTotals(db, siteId, win, f) {
   const row = await db
     .prepare(
       `SELECT COUNT(DISTINCT visitor_id) AS visitors,
@@ -85,9 +95,9 @@ async function sessionTotals(db, siteId, win, xi) {
               COALESCE(SUM(is_bounce), 0) AS bounces,
               COALESCE(AVG(duration), 0) AS avg_duration
        FROM sessions
-       WHERE site_id = ? AND started_at >= ? AND started_at < ?${xi}`
+       WHERE site_id = ? AND started_at >= ? AND started_at < ?${f.sql}`
     )
-    .get(siteId, win.from, win.endExclusive);
+    .get(siteId, win.from, win.endExclusive, ...f.params);
   const sessions = row?.sessions || 0;
   return {
     visitors: row?.visitors || 0,
@@ -98,15 +108,15 @@ async function sessionTotals(db, siteId, win, xi) {
   };
 }
 
-export async function trafficSummary(db, siteId, { days = 7, limit = 10, excludeInternal = false, now } = {}) {
+export async function trafficSummary(db, siteId, { days = 7, limit = 10, excludeInternal = false, now, filters = {} } = {}) {
   const { current, previous } = trafficWindows(days, now);
-  const xi = internalWhere(excludeInternal, '');
-  const xiS = internalWhere(excludeInternal, 's');
-  const sessWhere = `site_id = ? AND started_at >= ? AND started_at < ?${xi}`;
-  const sessParams = [siteId, current.from, current.endExclusive];
+  const f = buildFilter(excludeInternal, filters, '');
+  const fS = buildFilter(excludeInternal, filters, 's');
+  const sessWhere = `site_id = ? AND started_at >= ? AND started_at < ?${f.sql}`;
+  const sessParams = [siteId, current.from, current.endExclusive, ...f.params];
 
-  const totals = await sessionTotals(db, siteId, current, xi);
-  const prev = await sessionTotals(db, siteId, previous, xi);
+  const totals = await sessionTotals(db, siteId, current, f);
+  const prev = await sessionTotals(db, siteId, previous, f);
 
   const daily = await db
     .prepare(
@@ -122,10 +132,10 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
       `SELECT pv.pathname AS path, COUNT(*) AS views, COUNT(DISTINCT pv.visitor_id) AS visitors
        FROM page_views pv
        INNER JOIN sessions s ON s.id = pv.session_id
-       WHERE pv.site_id = ? AND pv.timestamp >= ? AND pv.timestamp < ?${xiS}
+       WHERE pv.site_id = ? AND pv.timestamp >= ? AND pv.timestamp < ?${fS.sql}
        GROUP BY pv.pathname ORDER BY views DESC LIMIT ?`
     )
-    .all(siteId, current.from, current.endExclusive, limit);
+    .all(siteId, current.from, current.endExclusive, ...fS.params, limit);
 
   const entryPages = await db
     .prepare(
@@ -153,7 +163,7 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
     )
     .all(...sessParams);
 
-  const aiAssistants = await aiAssistantSummary(db, siteId, current, previous, { limit, xi });
+  const aiAssistants = await aiAssistantSummary(db, siteId, current, previous, { limit, f });
 
   const referrers = await db
     .prepare(
@@ -192,12 +202,12 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
       `SELECT e.name, COUNT(*) AS count, COUNT(DISTINCT e.visitor_id) AS visitors
        FROM events e
        INNER JOIN sessions s ON s.id = e.session_id
-       WHERE e.site_id = ? AND e.timestamp >= ? AND e.timestamp < ?${xiS}
+       WHERE e.site_id = ? AND e.timestamp >= ? AND e.timestamp < ?${fS.sql}
        GROUP BY e.name ORDER BY count DESC LIMIT ?`
     )
-    .all(siteId, current.from, current.endExclusive, limit);
+    .all(siteId, current.from, current.endExclusive, ...fS.params, limit);
 
-  const conversions = await conversionSummary(db, siteId, current, previous, { limit, xiS });
+  const conversions = await conversionSummary(db, siteId, current, previous, { limit, fS });
 
   return {
     window: { from: current.from, to: current.to },
@@ -231,12 +241,12 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
  * totals vs the previous window, per assistant, and the pages they land on.
  * This is the AEO/GEO view: which answers cite the site, and where they send people.
  */
-async function aiAssistantSummary(db, siteId, current, previous, { limit, xi }) {
+async function aiAssistantSummary(db, siteId, current, previous, { limit, f }) {
   const ai = aiAssistantSql();
-  const where = `site_id = ? AND started_at >= ? AND started_at < ?${xi} AND ${ai} IS NOT NULL`;
+  const where = `site_id = ? AND started_at >= ? AND started_at < ?${f.sql} AND ${ai} IS NOT NULL`;
   const count = async (win) =>
     (await db.prepare(`SELECT COUNT(*) AS n, COUNT(DISTINCT visitor_id) AS v FROM sessions WHERE ${where}`)
-      .get(siteId, win.from, win.endExclusive)) || { n: 0, v: 0 };
+      .get(siteId, win.from, win.endExclusive, ...f.params)) || { n: 0, v: 0 };
   const cur = await count(current);
   const prev = await count(previous);
   const byAssistant = await db
@@ -246,14 +256,14 @@ async function aiAssistantSummary(db, siteId, current, previous, { limit, xi }) 
        FROM sessions WHERE ${where}
        GROUP BY assistant ORDER BY sessions DESC`
     )
-    .all(siteId, current.from, current.endExclusive);
+    .all(siteId, current.from, current.endExclusive, ...f.params);
   const landingPages = await db
     .prepare(
       `SELECT entry_page AS path, ${ai} AS assistant, COUNT(*) AS sessions
        FROM sessions WHERE ${where} AND entry_page IS NOT NULL
        GROUP BY entry_page, assistant ORDER BY sessions DESC LIMIT ?`
     )
-    .all(siteId, current.from, current.endExclusive, limit);
+    .all(siteId, current.from, current.endExclusive, ...f.params, limit);
   return {
     sessions: cur.n || 0,
     visitors: cur.v || 0,
@@ -264,17 +274,17 @@ async function aiAssistantSummary(db, siteId, current, previous, { limit, xi }) 
   };
 }
 
-async function conversionSummary(db, siteId, current, previous, { limit, xiS }) {
-  // Conversions without a matched session still count unless internal traffic is excluded.
-  const join = xiS ? 'INNER JOIN sessions s ON s.id = c.session_id' : '';
+async function conversionSummary(db, siteId, current, previous, { limit, fS }) {
+  // Conversions without a matched session still count unless a session filter applies.
+  const join = fS.sql ? 'INNER JOIN sessions s ON s.id = c.session_id' : '';
   const totalsFor = async (win) => {
     const row = await db
       .prepare(
         `SELECT COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue
          FROM conversions c ${join}
-         WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}`
+         WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${fS.sql}`
       )
-      .get(siteId, win.from, win.endExclusive);
+      .get(siteId, win.from, win.endExclusive, ...fS.params);
     return { count: row?.count || 0, revenue_cents: row?.revenue || 0 };
   };
   const cur = await totalsFor(current);
@@ -284,18 +294,18 @@ async function conversionSummary(db, siteId, current, previous, { limit, xiS }) 
       `SELECT COALESCE(NULLIF(c.utm_source, ''), NULLIF(c.referrer_domain, ''), 'Direct') AS source,
               COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue_cents
        FROM conversions c ${join}
-       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}
+       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${fS.sql}
        GROUP BY source ORDER BY revenue_cents DESC LIMIT ?`
     )
-    .all(siteId, current.from, current.endExclusive, limit);
+    .all(siteId, current.from, current.endExclusive, ...fS.params, limit);
   const byChannel = await db
     .prepare(
       `SELECT ${channelSql('c')} AS channel, COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue_cents
        FROM conversions c ${join}
-       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}
+       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${fS.sql}
        GROUP BY channel ORDER BY revenue_cents DESC`
     )
-    .all(siteId, current.from, current.endExclusive);
+    .all(siteId, current.from, current.endExclusive, ...fS.params);
   const currency = await db
     .prepare(`SELECT currency FROM conversions WHERE site_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1`)
     .get(siteId);
@@ -620,11 +630,38 @@ export async function ga4Summary(db, siteId, { days = 7, limit = 10, now, detail
 
 // ───── request helpers shared by the /api/agent routes ─────
 
-export function agentParams(query = {}, { defaultDays = 7 } = {}) {
-  return {
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * days/limit, or an explicit from/to (YYYY-MM-DD, at most MAX_DAYS long, to
+ * not after today), plus any session filters. The previous period is always
+ * the same length right before the window.
+ */
+export function agentParams(query = {}, { defaultDays = 7, today = new Date() } = {}) {
+  const out = {
     days: clampInt(query.days, { min: 1, max: MAX_DAYS, fallback: defaultDays }),
     limit: clampInt(query.limit, { min: 1, max: MAX_LIMIT, fallback: 10 }),
+    now: undefined,
+    filters: {},
   };
+  const from = String(query.from || '');
+  const to = String(query.to || '');
+  if (ISO_DAY.test(from) && ISO_DAY.test(to)) {
+    const a = Date.parse(`${from}T00:00:00Z`);
+    const todayIso = today.toISOString().slice(0, 10);
+    const bIso = to > todayIso ? todayIso : to;
+    const b = Date.parse(`${bIso}T00:00:00Z`);
+    if (Number.isFinite(a) && Number.isFinite(b) && a <= b) {
+      out.days = Math.min(MAX_DAYS, Math.round((b - a) / 86400000) + 1);
+      out.now = new Date(`${bIso}T12:00:00Z`);
+    }
+  }
+  for (const key of AGENT_FILTER_KEYS) {
+    const v = query[key];
+    if (typeof v === 'string' && v.trim()) out.filters[key] = v.trim().slice(0, 200);
+  }
+  if (typeof query.page === 'string' && query.page.trim()) out.filters.entry_page = query.page.trim().slice(0, 500);
+  return out;
 }
 
 export async function loadAgentSite(db, siteId) {

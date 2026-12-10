@@ -345,7 +345,9 @@ Give an AI agent (for example a Claude Managed Agent) read access to one site's 
 | `GET /api/agent/ga4?days=28&limit=25` | GA4 totals vs the previous period, channels, source/medium, AI-assistant sessions, top and landing pages, daily series |
 | `GET /api/agent/search?days=28&limit=25` | Search Console totals, top queries and pages, opportunities (positions 4–20), winners, losers, countries, devices; Bing totals, queries, pages, crawl history |
 
-`days` is 1–90, `limit` is 1–50. `exclude_internal=1` drops internal/QA traffic the same way the dashboard does.
+`days` is 1–90, or give an exact window with `from=YYYY-MM-DD&to=YYYY-MM-DD` (the previous period is the same length right before it). `limit` is 1–50. `exclude_internal=1` drops internal/QA traffic the same way the dashboard does.
+
+Filter the tracker data with any of `channel_group` (for example `AI assistants`), `ai_assistant` (`ChatGPT`), `channel` (a source), `country` (ISO code), `city`, `device`, `browser`, `os` and `page` (landing page). Filters are bound as SQL parameters; unknown keys are ignored. `GET /api/agent` lists them, along with today's API usage per platform.
 
 Tokens are bound to one site (`?site=<id>` must match if given), work only with `GET`, and are never accepted by dashboard or write routes. Responses are `Cache-Control: no-store`.
 
@@ -354,6 +356,26 @@ curl -H "Authorization: Bearer $TS_AGENT_TOKEN" "https://analytics.example.com/a
 ```
 
 The whole dashboard also sends `X-Robots-Tag: noindex, nofollow`, so it drops out of search indexes.
+
+## API limits
+
+Every call to Google Search Console, Google Analytics, Google sign-in and Bing goes through one limiter ([`src/lib/rate-limit.js`](src/lib/rate-limit.js)):
+
+- a timeout on each request, and retries on 429, 5xx and network errors with exponential backoff and jitter (`Retry-After` is honoured);
+- a daily call budget per platform, kept below each platform's published quota;
+- a cooldown when a platform says to slow down (429, quota exceeded, Bing ThrottleIP). Later calls fail fast without touching the API, the sync stops after the first site instead of failing all of them, and the reason is stored on the link. The next scheduled run carries on.
+
+**Settings → Integrations → API limits** shows today's usage and any pause, with **Resume now** to clear a cooldown by hand.
+
+## Smoke test
+
+```bash
+npm run smoke -- https://analytics.example.com
+AGENT_TOKEN=tsa_… npm run smoke -- https://analytics.example.com
+AGENT_TOKEN=tsa_… SITE_ID=1 npm run smoke -- http://localhost:8787 --write
+```
+
+Read-only by default: noindex header, tracker script, auth on the agent, dashboard and cron routes, and (with a token) every agent endpoint, filters and date ranges. `--write` also sends tracked visits from ChatGPT and Perplexity plus an event, then reads them back through the agent API; use it against `wrangler dev`.
 
 ## Affiliate System
 

@@ -192,8 +192,8 @@ describe('/api/agent/summary', () => {
   });
 
   it('clamps days and limit', () => {
-    expect(data.agentParams({ days: '9999', limit: '0' })).toEqual({ days: 90, limit: 1 });
-    expect(data.agentParams({ days: 'abc' })).toEqual({ days: 7, limit: 10 });
+    expect(data.agentParams({ days: '9999', limit: '0' })).toMatchObject({ days: 90, limit: 1 });
+    expect(data.agentParams({ days: 'abc' })).toMatchObject({ days: 7, limit: 10, filters: {} });
     expect(data.agentParams({}, { defaultDays: 28 }).days).toBe(28);
   });
 });

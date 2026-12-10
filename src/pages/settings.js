@@ -3,6 +3,7 @@ import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BingIntegration from '@/components/settings/BingIntegration';
 import Ga4Integration from '@/components/settings/Ga4Integration';
+import ApiLimits from '@/components/settings/ApiLimits';
 import { useAuth } from '@/contexts/AuthContext';
 
 export default function Settings() {
@@ -66,6 +67,7 @@ export default function Settings() {
                   <GscIntegration />
                   <Ga4Integration />
                   <BingIntegration />
+                  <ApiLimits />
                 </div>
               )}
               {tab === 'backups' && <BackupSettings />}

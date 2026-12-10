@@ -13,6 +13,7 @@
 import { getDb } from './db';
 import { getGa4Link, refreshGa4AccessToken, runGa4Report, ga4Date } from './ga4';
 import { decrypt } from './crypto';
+import { isRateLimitError } from './rate-limit';
 
 export const GA4_RETENTION_DAYS = 90;
 const REFRESH_DAYS = 3;
@@ -166,7 +167,7 @@ export async function syncGa4Site(siteId, { backfill = false, now = new Date() }
       rows: { totals: reports.totals.length, channels: reports.channels.length, pages: reports.pages.length, landing: reports.landing.length },
     };
   } catch (err) {
-    return fail(err.message || err);
+    return { ...(await fail(err.message || err)), rateLimited: isRateLimitError(err) };
   }
 }
 
@@ -200,7 +201,10 @@ export async function syncAllGa4({ maxAgeHours = 20, force = false, userId = nul
       }
     }
     try {
-      results.push({ siteId: l.site_id, ...(await syncGa4Site(l.site_id)) });
+      const r = await syncGa4Site(l.site_id);
+      results.push({ siteId: l.site_id, ...r });
+      // Google Analytics said slow down: stop instead of failing every site.
+      if (r?.rateLimited) return { synced: results.length, results, skipped, stopped: 'rate_limited' };
     } catch (err) {
       results.push({ siteId: l.site_id, error: err.message });
     }

@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { encrypt, decrypt } from './crypto';
+import { assertProviderAvailable, recordCall, recordLimit, isRateLimitError } from './rate-limit';
 
 const BASE = 'https://ssl.bing.com/webmaster/api.svc/json';
 
@@ -109,6 +110,18 @@ export async function bingGet(method, params = {}, timeoutMs = BING_TIMEOUT_MS) 
   const requested = Number.isFinite(timeoutMs) ? Math.floor(timeoutMs) : BING_TIMEOUT_MS;
   const limit = Math.min(BING_TIMEOUT_MS, Math.max(1000, requested));
 
+  // Shared limiter: skip the call while Bing is cooling down after ThrottleIP
+  // or the daily budget is used. A key check from Settings (apikey passed in)
+  // always goes through, so a new key can be saved during a cooldown.
+  if (!params.apikey) {
+    try {
+      await assertProviderAvailable('bing');
+    } catch (err) {
+      if (isRateLimitError(err)) throw new Error(explainBingError(`ThrottleIP: ${err.message}`));
+      throw err;
+    }
+  }
+
   let res;
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(limit) });
@@ -120,12 +133,16 @@ export async function bingGet(method, params = {}, timeoutMs = BING_TIMEOUT_MS) 
     const detail = redactBingSecret(err?.message || err, apiKey, url);
     throw new Error(explainBingError(`Bing ${method} request failed: ${detail}`));
   }
+  await recordCall('bing', res.status).catch(() => {});
   const data = await res.json().catch(() => ({}));
   if (res.ok && !data.ErrorCode) {
     const rows = data.d;
     return Array.isArray(rows) ? rows : [];
   }
   const message = data.Message || `Bing ${method} failed (${res.status})`;
+  if (String(message).includes('Throttle') || res.status === 429) {
+    await recordLimit('bing', { status: res.status, message: 'ThrottleIP' }).catch(() => {});
+  }
   throw new Error(explainBingError(redactBingSecret(message, apiKey, url)));
 }
 

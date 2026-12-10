@@ -7,6 +7,7 @@ import {
   querySearchAnalytics,
   isGscConfigured,
 } from './gsc';
+import { isRateLimitError } from './rate-limit';
 
 const SQL_UPSERT_QUERY = `
   INSERT INTO gsc_daily (site_id, date, query, page, clicks, impressions, ctr, position)
@@ -132,20 +133,22 @@ export async function syncSite(siteId, { backfill = false } = {}) {
   try {
     accessToken = await refreshAccessToken(getDecryptedRefreshToken(userConn));
   } catch (err) {
-    return fail(err.message);
+    return { ...(await fail(err.message)), rateLimited: isRateLimitError(err) };
   }
 
+  // One query at a time: each call goes through the shared limiter, which
+  // records usage in D1, and parallel D1 writes can fail on Workers.
   let queryRows, pageRows, totalRows, countryRows, deviceRows;
   try {
-    [queryRows, pageRows, totalRows, countryRows, deviceRows] = await Promise.all([
-      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions: ['date', 'query'], rowLimit: 25000 }),
-      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions: ['date', 'page'], rowLimit: 25000 }),
-      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions: ['date'], rowLimit: 1000 }),
-      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions: ['date', 'country'], rowLimit: 25000 }),
-      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions: ['date', 'device'], rowLimit: 5000 }),
-    ]);
+    const q = (dimensions, rowLimit) =>
+      querySearchAnalytics({ accessToken, property: link.gsc_property, startDate, endDate, dimensions, rowLimit });
+    queryRows = await q(['date', 'query'], 25000);
+    pageRows = await q(['date', 'page'], 25000);
+    totalRows = await q(['date'], 1000);
+    countryRows = await q(['date', 'country'], 25000);
+    deviceRows = await q(['date', 'device'], 5000);
   } catch (err) {
-    return fail(err.message);
+    return { ...(await fail(err.message)), rateLimited: isRateLimitError(err) };
   }
 
   // Collect every write up front and send it through db.batch(). On D1 each
@@ -282,6 +285,10 @@ export async function syncAllConnections({ maxAgeHours = 12, force = false, user
     try {
       const r = await syncSite(c.site_id);
       results.push({ siteId: c.site_id, ...r });
+      // Search Console said slow down: stop here instead of failing every site.
+      if (r?.rateLimited) {
+        return { synced: results.length, results, skipped, stopped: 'rate_limited' };
+      }
     } catch (err) {
       results.push({ siteId: c.site_id, error: err.message });
     }

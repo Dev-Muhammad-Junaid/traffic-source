@@ -9,6 +9,7 @@
 import { getDb } from './db';
 import { encrypt, decrypt } from './crypto';
 import { getGscCredentials, buildAuthUrl } from './gsc';
+import { fetchWithLimits } from './rate-limit';
 
 export const GA4_SCOPES = 'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/userinfo.email';
 export const GA4_STATE_PREFIX = 'ga4.';
@@ -31,7 +32,7 @@ export function isGa4State(state) {
 export async function refreshGa4AccessToken(refreshToken) {
   const { clientId, clientSecret } = await getGscCredentials();
   if (!clientId || !clientSecret) throw new Error('Google OAuth client is not configured');
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await fetchWithLimits('google_oauth', 'https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -122,7 +123,7 @@ export async function unlinkGa4Site(siteId) {
 // ───── GA4 Admin + Data API ─────
 
 async function googleJson(url, accessToken, init = {}) {
-  const res = await fetch(url, {
+  const res = await fetchWithLimits('ga4', url, {
     ...init,
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
   });
