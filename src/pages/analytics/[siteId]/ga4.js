@@ -5,6 +5,7 @@ import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
 import ChannelIcon from '@/components/ui/ChannelIcon';
+import MetricStrip from '@/components/ui/MetricStrip';
 import { useDateRange } from '@/contexts/DateRangeContext';
 
 export default function Ga4Page() {
@@ -136,10 +137,8 @@ function PropertyPicker({ siteId, email, onLinked }) {
   );
 }
 
-function pct(v) {
-  if (v === null || v === undefined) return 'new';
-  return `${v > 0 ? '+' : ''}${v}%`;
-}
+// MetricStrip wants a number for the change, or nothing when there's no previous period.
+const chg = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
 function Dashboard({ data, onSync, onUnlink, syncing }) {
   const t = data.totals || {};
@@ -158,18 +157,20 @@ function Dashboard({ data, onSync, onUnlink, syncing }) {
       </div>
       {data.last_error && <div className="auth-error" style={{ marginBottom: 16 }}>{data.last_error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
-        <Stat label="Sessions" value={t.sessions} change={pct(data.change_pct?.sessions)} />
-        <Stat label="Users" value={t.users} change={pct(data.change_pct?.users)} />
-        <Stat label="Pageviews" value={t.pageviews} change={pct(data.change_pct?.pageviews)} />
-        <Stat label="Engagement rate" value={`${t.engagement_rate || 0}%`} />
-        <Stat label="Key events" value={t.key_events} change={pct(data.change_pct?.key_events)} />
-        <Stat label="AI-assistant sessions" value={data.ai_assistants?.sessions || 0} />
-      </div>
+      <MetricStrip
+        metrics={[
+          { label: 'Sessions', value: t.sessions, change: chg(data.change_pct?.sessions) },
+          { label: 'Users', value: t.users, change: chg(data.change_pct?.users) },
+          { label: 'Pageviews', value: t.pageviews, change: chg(data.change_pct?.pageviews) },
+          { label: 'Engagement rate', value: t.engagement_rate || 0, format: 'percent' },
+          { label: 'Key events', value: t.key_events, change: chg(data.change_pct?.key_events) },
+          { label: 'AI-assistant sessions', value: data.ai_assistants?.sessions || 0 },
+        ]}
+      />
 
       <div className="panel" style={{ marginBottom: 20 }}>
         <div className="chart-panel-header"><span className="chart-panel-hint">GA4 sessions per day</span></div>
-        <TimeSeriesChart data={chart} dataKey="page_views" />
+        <TimeSeriesChart data={chart} dataKey="page_views" range={data.window} emptyText="No GA4 sessions in this period" />
       </div>
 
       <div className="grid-2">
@@ -194,15 +195,6 @@ function Label({ name }) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><ChannelIcon name={name} />{name}</span>;
 }
 
-function Stat({ label, value, change }) {
-  return (
-    <div className="panel" style={{ padding: 16 }}>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</div>
-      <div style={{ fontSize: 34, lineHeight: 1, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em' }}>{typeof value === 'number' ? value.toLocaleString() : value ?? 0}</div>
-      {change && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{change} vs previous</div>}
-    </div>
-  );
-}
 
 function Table({ title, head, rows, empty = 'No rows yet' }) {
   return (

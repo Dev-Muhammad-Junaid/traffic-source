@@ -115,7 +115,7 @@ function StoreReport({ data, siteId }) {
         <div className="chart-panel-header">
           <span className="chart-panel-hint">{ios ? 'First-time downloads per day' : 'Installs per day'}{ios ? '' : '. Play Console posts these a few days late.'}</span>
         </div>
-        <TimeSeriesChart data={data.daily.map((d) => ({ date: d.date, installs: d.installs || 0 }))} dataKey="installs" />
+        <TimeSeriesChart data={data.daily.map((d) => ({ date: d.date, installs: d.installs || 0 }))} dataKey="installs" range={data.range} emptyText="No installs in this period" />
       </div>
 
       <div className="grid-2">

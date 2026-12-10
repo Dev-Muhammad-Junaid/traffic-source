@@ -92,6 +92,7 @@ export default function Conversions() {
                 <ConversionJourneyTable
                   conversions={data?.conversions || []}
                   siteId={siteId}
+                  stripeConnected={data?.site?.stripe_connected}
                 />
               )
             ) : (

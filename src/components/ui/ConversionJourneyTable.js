@@ -63,10 +63,22 @@ function maskName(email) {
   return local.slice(0, 3) + '** ******';
 }
 
-export default function ConversionJourneyTable({ conversions, siteId }) {
+export default function ConversionJourneyTable({ conversions, siteId, stripeConnected }) {
   const [selectedConversion, setSelectedConversion] = useState(null);
 
   if (!conversions || conversions.length === 0) {
+    if (stripeConnected === false) {
+      return (
+        <div className="empty-state" style={{ padding: '40px 24px' }}>
+          <h3 className="sp-h2" style={{ margin: '0 0 8px' }}>Connect Stripe to see payments</h3>
+          <p style={{ maxWidth: 520, margin: '0 auto 20px' }}>
+            Each payment is matched to the visit that led to it, so you see revenue by channel, page and AI assistant.
+            Add your Stripe secret key and pass the two tracking cookies to checkout.
+          </p>
+          <a className="btn btn-primary" href={`/analytics/${siteId}/settings#revenue`}>Set up Stripe</a>
+        </div>
+      );
+    }
     return (
       <div className="empty-state">
         <p>No conversions for this period</p>

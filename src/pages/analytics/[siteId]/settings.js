@@ -248,9 +248,10 @@ export default function SiteSettings() {
         </SettingsSection>
 
         <SettingsSection
+          id="revenue"
           number={num('Revenue')}
           title="Stripe"
-          description="Your Stripe secret key, from Developers → API keys. It is stored encrypted and only used to read payments."
+          description="Your Stripe secret key, from Developers → API keys. Use a restricted key with read access to payments; it is only used to read them and never shown again in full."
         >
           <Notice>{stripeMessage}</Notice>
           <Notice kind="error">{stripeError}</Notice>

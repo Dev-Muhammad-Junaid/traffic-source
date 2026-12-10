@@ -31,6 +31,15 @@ const DEVICES = [
   { value: 'tablet', label: 'Tablet' },
 ];
 
+// What a product with no visits yet needs next, by kind.
+const SETUP_HINT = {
+  website: 'No visits yet: check the snippet',
+  cal_link: 'Create the booking link',
+  ios_app: 'Connect App Store Connect',
+  android_app: 'Connect Google Play',
+  chrome_extension: 'Link its Google Analytics',
+};
+
 // What to type in "Add product" for each kind.
 const KIND_HINTS = {
   website: { label: 'Domain', placeholder: 'example.com' },
@@ -540,8 +549,8 @@ function ProductRow({ p, compare, onOpen }) {
       <td className="sp-meta is-num">{noData ? '—' : `${p.bounce_rate}%`}</td>
       <td>
         {noData ? (
-          <Link className="sp-link" href={`/analytics/${p.id}/settings`} onClick={(e) => e.stopPropagation()}>
-            {p.kind === 'website' ? 'No visits yet: check the snippet' : 'Set up tracking'} &gt;&gt;&gt;
+          <Link className="sp-link" href={`/analytics/${p.id}${p.kind === 'chrome_extension' ? '/ga4' : '/settings'}`} onClick={(e) => e.stopPropagation()}>
+            {SETUP_HINT[p.kind] || 'Set up tracking'} &gt;&gt;&gt;
           </Link>
         ) : (
           p.top_channels.map((c) => `${c.name} ${Math.round(c.share_pct)}%`).join(' · ')

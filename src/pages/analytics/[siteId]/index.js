@@ -218,8 +218,16 @@ export default function Analytics() {
           <MetricStrip metrics={[
             { label: 'Visitors', value: current.visitors, change: usingDayGeo ? undefined : data.changes.visitors },
             { label: 'Pageviews', value: current.pageViews, change: usingDayGeo ? undefined : data.changes.pageViews },
-            { label: 'Revenue', value: conv.revenue || 0, format: 'currency' },
-            { label: 'Conversion rate', value: conv.conversionRate || 0, format: 'percent' },
+            // Revenue tiles only mean something once Stripe is connected.
+            ...(data.site?.stripe_connected || conv.revenue
+              ? [
+                  { label: 'Revenue', value: conv.revenue || 0, format: 'currency' },
+                  { label: 'Conversion rate', value: conv.conversionRate || 0, format: 'percent' },
+                ]
+              : [
+                  { label: 'Sessions', value: current.sessions, change: usingDayGeo ? undefined : data.changes.sessions },
+                  { label: 'Pages per visit', value: current.sessions ? Math.round((current.pageViews / current.sessions) * 10) / 10 : 0 },
+                ]),
             { label: 'Bounce rate', value: current.bounceRate, change: usingDayGeo ? undefined : data.changes.bounceRate, format: 'percent', lowerIsBetter: true },
             { label: 'Session time', value: current.avgDuration, change: usingDayGeo ? undefined : data.changes.avgDuration, format: 'duration' },
           ]} />
