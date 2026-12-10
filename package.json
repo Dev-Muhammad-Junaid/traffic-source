@@ -16,7 +16,8 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "test": "npx --yes vitest@3.2.4 run"
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1029.0",
@@ -41,6 +42,7 @@
     "@opennextjs/cloudflare": "^1.19.11",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
+    "vitest": "^3.2.7",
     "wrangler": "^4.93.0"
   }
 }

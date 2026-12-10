@@ -305,6 +305,30 @@ On any site → **Search Console** tab → pick the matching property → backfi
 | VPS / Railway | `setInterval` in `instrumentation.js` (hourly) |
 | Cloudflare | `waitUntil` on link + `/api/cron/gsc-sync` (configure hourly cron) |
 
+## Agent API (read-only, for AI agents)
+
+Give an AI agent (for example a Claude Managed Agent) read access to one site's data without a login.
+
+1. Open the site → **Settings → Agent Access** → name the token → **Create token**. Copy it; it is shown once.
+2. The agent sends it as `Authorization: Bearer tsa_…`. In a Managed Agent, store it as a vault credential so it is added at egress.
+3. Revoke it from the same card at any time. Only a SHA-256 hash is stored.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /api/agent` | The token's site, which data sources are linked, and the endpoint list |
+| `GET /api/agent/summary?days=7&limit=10` | Visitors, sessions, pageviews, bounce rate and duration vs the previous period; daily series; top and entry pages; sources, referrers, campaigns; countries, devices; events; conversions; a compact Search Console and Bing summary |
+| `GET /api/agent/search?days=28&limit=25` | Search Console totals, top queries and pages, opportunities (positions 4–20), winners, losers, countries, devices; Bing totals, queries, pages, crawl history |
+
+`days` is 1–90, `limit` is 1–50. `exclude_internal=1` drops internal/QA traffic the same way the dashboard does.
+
+Tokens are bound to one site (`?site=<id>` must match if given), work only with `GET`, and are never accepted by dashboard or write routes. Responses are `Cache-Control: no-store`.
+
+```bash
+curl -H "Authorization: Bearer $TS_AGENT_TOKEN" "https://analytics.example.com/api/agent/summary?days=7"
+```
+
+The whole dashboard also sends `X-Robots-Tag: noindex, nofollow`, so it drops out of search indexes.
+
 ## Affiliate System
 
 1. Go to your site's Affiliates page

@@ -1,0 +1,456 @@
+/**
+ * Compact, read-only data for the /api/agent endpoints. Every function takes
+ * a db client and returns plain JSON-ready objects with short keys, rounded
+ * numbers and capped lists, so an agent can read a week of data in one call.
+ */
+import { buildInternalExclusion } from './session-filters';
+
+export const MAX_DAYS = 90;
+export const MAX_LIMIT = 50;
+
+// ───── small helpers ─────
+
+export function clampInt(value, { min, max, fallback }) {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function round(value, digits = 2) {
+  const n = Number(value) || 0;
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+}
+
+export function pctChange(current, previous) {
+  const c = Number(current) || 0;
+  const p = Number(previous) || 0;
+  if (p === 0) return c > 0 ? null : 0; // null = "new", no baseline
+  return round(((c - p) / p) * 100, 1);
+}
+
+function isoDay(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addDays(isoDate, n) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return isoDay(d);
+}
+
+/**
+ * The current window is the last `days` days including today (UTC); the
+ * previous window is the `days` days before it. `endExclusive` bounds let
+ * plain string comparison on 'YYYY-MM-DD HH:MM:SS' columns use the indexes.
+ */
+export function trafficWindows(days, now = new Date()) {
+  const to = isoDay(now);
+  const from = addDays(to, -(days - 1));
+  const prevTo = addDays(from, -1);
+  const prevFrom = addDays(prevTo, -(days - 1));
+  return {
+    current: { from, to, endExclusive: addDays(to, 1) },
+    previous: { from: prevFrom, to: prevTo, endExclusive: from },
+  };
+}
+
+/**
+ * Search Console data lags 2–3 days, so its window ends at today-2 (inclusive),
+ * matching the dashboard's GSC page.
+ */
+export function searchWindows(days, now = new Date(), lagDays = 2) {
+  const to = addDays(isoDay(now), -lagDays);
+  const from = addDays(to, -(days - 1));
+  const prevTo = addDays(from, -1);
+  const prevFrom = addDays(prevTo, -(days - 1));
+  return { current: { from, to }, previous: { from: prevFrom, to: prevTo } };
+}
+
+function internalWhere(excludeInternal, alias) {
+  if (!excludeInternal) return '';
+  const { clauses } = buildInternalExclusion(alias);
+  return clauses.length ? ' AND ' + clauses.join(' AND ') : '';
+}
+
+// ───── traffic (first-party tracker) ─────
+
+async function sessionTotals(db, siteId, win, xi) {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT visitor_id) AS visitors,
+              COUNT(*) AS sessions,
+              COALESCE(SUM(page_count), 0) AS pageviews,
+              COALESCE(SUM(is_bounce), 0) AS bounces,
+              COALESCE(AVG(duration), 0) AS avg_duration
+       FROM sessions
+       WHERE site_id = ? AND started_at >= ? AND started_at < ?${xi}`
+    )
+    .get(siteId, win.from, win.endExclusive);
+  const sessions = row?.sessions || 0;
+  return {
+    visitors: row?.visitors || 0,
+    sessions,
+    pageviews: row?.pageviews || 0,
+    bounce_rate: sessions ? round((row.bounces / sessions) * 100, 1) : 0,
+    avg_duration_s: Math.round(row?.avg_duration || 0),
+  };
+}
+
+export async function trafficSummary(db, siteId, { days = 7, limit = 10, excludeInternal = false, now } = {}) {
+  const { current, previous } = trafficWindows(days, now);
+  const xi = internalWhere(excludeInternal, '');
+  const xiS = internalWhere(excludeInternal, 's');
+  const sessWhere = `site_id = ? AND started_at >= ? AND started_at < ?${xi}`;
+  const sessParams = [siteId, current.from, current.endExclusive];
+
+  const totals = await sessionTotals(db, siteId, current, xi);
+  const prev = await sessionTotals(db, siteId, previous, xi);
+
+  const daily = await db
+    .prepare(
+      `SELECT date(started_at) AS date, COUNT(DISTINCT visitor_id) AS visitors,
+              COUNT(*) AS sessions, COALESCE(SUM(page_count), 0) AS pageviews
+       FROM sessions WHERE ${sessWhere}
+       GROUP BY date(started_at) ORDER BY date ASC`
+    )
+    .all(...sessParams);
+
+  const topPages = await db
+    .prepare(
+      `SELECT pv.pathname AS path, COUNT(*) AS views, COUNT(DISTINCT pv.visitor_id) AS visitors
+       FROM page_views pv
+       INNER JOIN sessions s ON s.id = pv.session_id
+       WHERE pv.site_id = ? AND pv.timestamp >= ? AND pv.timestamp < ?${xiS}
+       GROUP BY pv.pathname ORDER BY views DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.endExclusive, limit);
+
+  const entryPages = await db
+    .prepare(
+      `SELECT entry_page AS path, COUNT(*) AS sessions, ROUND(AVG(is_bounce) * 100, 1) AS bounce_rate
+       FROM sessions WHERE ${sessWhere} AND entry_page IS NOT NULL
+       GROUP BY entry_page ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(...sessParams, limit);
+
+  const sources = await db
+    .prepare(
+      `SELECT COALESCE(NULLIF(utm_source, ''), NULLIF(referrer_domain, ''), 'Direct') AS source,
+              COUNT(*) AS sessions, COUNT(DISTINCT visitor_id) AS visitors
+       FROM sessions WHERE ${sessWhere}
+       GROUP BY source ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(...sessParams, limit);
+
+  const referrers = await db
+    .prepare(
+      `SELECT referrer_domain AS domain, COUNT(*) AS sessions
+       FROM sessions WHERE ${sessWhere} AND referrer_domain IS NOT NULL AND referrer_domain != ''
+       GROUP BY referrer_domain ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(...sessParams, limit);
+
+  const campaigns = await db
+    .prepare(
+      `SELECT utm_source AS source, utm_medium AS medium, utm_campaign AS campaign, COUNT(*) AS sessions
+       FROM sessions WHERE ${sessWhere} AND utm_campaign IS NOT NULL AND utm_campaign != ''
+       GROUP BY utm_source, utm_medium, utm_campaign ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(...sessParams, limit);
+
+  const countries = await db
+    .prepare(
+      `SELECT country, COUNT(*) AS sessions
+       FROM sessions WHERE ${sessWhere} AND country IS NOT NULL AND country != ''
+       GROUP BY country ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(...sessParams, limit);
+
+  const devices = await db
+    .prepare(
+      `SELECT device_type AS device, COUNT(*) AS sessions
+       FROM sessions WHERE ${sessWhere} AND device_type IS NOT NULL AND device_type != ''
+       GROUP BY device_type ORDER BY sessions DESC`
+    )
+    .all(...sessParams);
+
+  const events = await db
+    .prepare(
+      `SELECT e.name, COUNT(*) AS count, COUNT(DISTINCT e.visitor_id) AS visitors
+       FROM events e
+       INNER JOIN sessions s ON s.id = e.session_id
+       WHERE e.site_id = ? AND e.timestamp >= ? AND e.timestamp < ?${xiS}
+       GROUP BY e.name ORDER BY count DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.endExclusive, limit);
+
+  const conversions = await conversionSummary(db, siteId, current, previous, { limit, xiS });
+
+  return {
+    window: { from: current.from, to: current.to },
+    previous_window: { from: previous.from, to: previous.to },
+    totals,
+    previous_totals: prev,
+    change_pct: {
+      visitors: pctChange(totals.visitors, prev.visitors),
+      sessions: pctChange(totals.sessions, prev.sessions),
+      pageviews: pctChange(totals.pageviews, prev.pageviews),
+      bounce_rate: pctChange(totals.bounce_rate, prev.bounce_rate),
+      avg_duration_s: pctChange(totals.avg_duration_s, prev.avg_duration_s),
+    },
+    daily,
+    top_pages: topPages,
+    entry_pages: entryPages,
+    sources,
+    referrers,
+    campaigns,
+    countries,
+    devices,
+    events,
+    conversions,
+  };
+}
+
+async function conversionSummary(db, siteId, current, previous, { limit, xiS }) {
+  // Conversions without a matched session still count unless internal traffic is excluded.
+  const join = xiS ? 'INNER JOIN sessions s ON s.id = c.session_id' : '';
+  const totalsFor = async (win) => {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue
+         FROM conversions c ${join}
+         WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}`
+      )
+      .get(siteId, win.from, win.endExclusive);
+    return { count: row?.count || 0, revenue_cents: row?.revenue || 0 };
+  };
+  const cur = await totalsFor(current);
+  const prev = await totalsFor(previous);
+  const bySource = await db
+    .prepare(
+      `SELECT COALESCE(NULLIF(c.utm_source, ''), NULLIF(c.referrer_domain, ''), 'Direct') AS source,
+              COUNT(*) AS count, COALESCE(SUM(c.amount), 0) AS revenue_cents
+       FROM conversions c ${join}
+       WHERE c.site_id = ? AND c.status = 'completed' AND c.created_at >= ? AND c.created_at < ?${xiS}
+       GROUP BY source ORDER BY revenue_cents DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.endExclusive, limit);
+  const currency = await db
+    .prepare(`SELECT currency FROM conversions WHERE site_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1`)
+    .get(siteId);
+  return {
+    ...cur,
+    currency: currency?.currency || null,
+    previous: prev,
+    change_pct: { count: pctChange(cur.count, prev.count), revenue: pctChange(cur.revenue_cents, prev.revenue_cents) },
+    by_source: bySource,
+  };
+}
+
+// ───── Google Search Console (stored by gsc-sync) ─────
+
+function weighted(row, prefix = '') {
+  const clicks = row?.[`${prefix}clicks`] || 0;
+  const impressions = row?.[`${prefix}impressions`] || 0;
+  const posNum = row?.[`${prefix}pos_num`] || 0;
+  return {
+    clicks,
+    impressions,
+    ctr: impressions ? round((clicks / impressions) * 100, 2) : 0,
+    position: impressions ? round(posNum / impressions, 1) : null,
+  };
+}
+
+const PERIOD_SUMS = `
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN clicks ELSE 0 END) AS clicks,
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN impressions ELSE 0 END) AS impressions,
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN position * impressions ELSE 0 END) AS pos_num,
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN clicks ELSE 0 END) AS prev_clicks,
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN impressions ELSE 0 END) AS prev_impressions,
+  SUM(CASE WHEN date BETWEEN ? AND ? THEN position * impressions ELSE 0 END) AS prev_pos_num`;
+
+function periodParams(cur, prev) {
+  return [
+    cur.from, cur.to, cur.from, cur.to, cur.from, cur.to,
+    prev.from, prev.to, prev.from, prev.to, prev.from, prev.to,
+  ];
+}
+
+export async function googleSearchSummary(db, siteId, { days = 7, limit = 10, now, detail = false } = {}) {
+  const link = await db.prepare('SELECT * FROM gsc_site_links WHERE site_id = ?').get(siteId);
+  if (!link) return { linked: false };
+
+  const { current, previous } = searchWindows(days, now);
+  const pp = periodParams(current, previous);
+  const base = {
+    linked: true,
+    property: link.gsc_property,
+    status: link.status,
+    last_sync_at: link.last_sync_at,
+    last_error: link.last_error || null,
+    window: current,
+    previous_window: previous,
+    note: 'Search Console data lags about 2 days; the window ends 2 days ago.',
+  };
+
+  const totalsRow = await db.prepare(`SELECT ${PERIOD_SUMS} FROM gsc_daily_totals WHERE site_id = ?`).get(...pp, siteId);
+  const totals = weighted(totalsRow);
+  const prevTotals = weighted(totalsRow, 'prev_');
+
+  const queryRows = await db
+    .prepare(
+      `SELECT query, ${PERIOD_SUMS}
+       FROM gsc_daily WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY query`
+    )
+    .all(...pp, siteId, previous.from, current.to);
+  const queries = queryRows.map((r) => {
+    const cur = weighted(r);
+    const prev = weighted(r, 'prev_');
+    return {
+      query: r.query,
+      ...cur,
+      prev_clicks: prev.clicks,
+      prev_position: prev.position,
+      delta_clicks: cur.clicks - prev.clicks,
+    };
+  });
+
+  const byClicks = queries
+    .filter((q) => q.clicks > 0 || q.impressions > 0)
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
+  // Page 1 bottom / page 2 queries with real impressions and weak CTR: the cheapest wins.
+  const opportunities = queries
+    .filter((q) => q.position != null && q.position >= 4 && q.position <= 20 && q.impressions >= 10)
+    .sort((a, b) => b.impressions - a.impressions);
+  const winners = queries.filter((q) => q.delta_clicks > 0).sort((a, b) => b.delta_clicks - a.delta_clicks);
+  const losers = queries.filter((q) => q.delta_clicks < 0).sort((a, b) => a.delta_clicks - b.delta_clicks);
+
+  const pageRows = await db
+    .prepare(
+      `SELECT page, ${PERIOD_SUMS}
+       FROM gsc_daily_pages WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY page`
+    )
+    .all(...pp, siteId, previous.from, current.to);
+  const pages = pageRows
+    .map((r) => {
+      const cur = weighted(r);
+      const prev = weighted(r, 'prev_');
+      return { page: r.page, ...cur, prev_clicks: prev.clicks, delta_clicks: cur.clicks - prev.clicks };
+    })
+    .filter((p) => p.clicks > 0 || p.impressions > 0)
+    .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
+
+  const out = {
+    ...base,
+    totals,
+    previous_totals: prevTotals,
+    change_pct: {
+      clicks: pctChange(totals.clicks, prevTotals.clicks),
+      impressions: pctChange(totals.impressions, prevTotals.impressions),
+    },
+    top_queries: byClicks.slice(0, limit),
+    top_pages: pages.slice(0, limit),
+    opportunities: opportunities.slice(0, limit),
+    winners: winners.slice(0, limit),
+    losers: losers.slice(0, limit),
+  };
+
+  if (detail) {
+    out.daily = await db
+      .prepare(
+        `SELECT date, clicks, impressions, ROUND(position, 1) AS position
+         FROM gsc_daily_totals WHERE site_id = ? AND date BETWEEN ? AND ? ORDER BY date ASC`
+      )
+      .all(siteId, current.from, current.to);
+    out.countries = await db
+      .prepare(
+        `SELECT country, SUM(clicks) AS clicks, SUM(impressions) AS impressions
+         FROM gsc_daily_countries WHERE site_id = ? AND date BETWEEN ? AND ?
+         GROUP BY country ORDER BY impressions DESC LIMIT ?`
+      )
+      .all(siteId, current.from, current.to, limit);
+    out.devices = await db
+      .prepare(
+        `SELECT device, SUM(clicks) AS clicks, SUM(impressions) AS impressions
+         FROM gsc_daily_devices WHERE site_id = ? AND date BETWEEN ? AND ?
+         GROUP BY device ORDER BY impressions DESC`
+      )
+      .all(siteId, current.from, current.to);
+  }
+  return out;
+}
+
+// ───── Bing Webmaster (stored by bing-sync) ─────
+
+export async function bingSearchSummary(db, siteId, { days = 7, limit = 10, now, detail = false } = {}) {
+  const link = await db.prepare('SELECT * FROM bing_site_links WHERE site_id = ?').get(siteId);
+  if (!link) return { linked: false };
+
+  const { current, previous } = trafficWindows(days, now);
+  const totalsRow = await db
+    .prepare(
+      `SELECT
+         SUM(CASE WHEN date BETWEEN ? AND ? THEN clicks ELSE 0 END) AS clicks,
+         SUM(CASE WHEN date BETWEEN ? AND ? THEN impressions ELSE 0 END) AS impressions,
+         SUM(CASE WHEN date BETWEEN ? AND ? THEN clicks ELSE 0 END) AS prev_clicks,
+         SUM(CASE WHEN date BETWEEN ? AND ? THEN impressions ELSE 0 END) AS prev_impressions
+       FROM bing_daily WHERE site_id = ?`
+    )
+    .get(current.from, current.to, current.from, current.to, previous.from, previous.to, previous.from, previous.to, siteId);
+  const totals = weighted({ clicks: totalsRow?.clicks, impressions: totalsRow?.impressions, pos_num: 0 });
+  const prevTotals = weighted({ clicks: totalsRow?.prev_clicks, impressions: totalsRow?.prev_impressions, pos_num: 0 });
+  delete totals.position;
+  delete prevTotals.position;
+
+  const rank = (table, col) =>
+    db
+      .prepare(
+        `SELECT ${col} AS name, SUM(clicks) AS clicks, SUM(impressions) AS impressions,
+                CASE WHEN SUM(impressions) > 0
+                  THEN ROUND(SUM(avg_impression_position * impressions) / SUM(impressions), 1) END AS position
+         FROM ${table} WHERE site_id = ? AND date BETWEEN ? AND ?
+         GROUP BY ${col} ORDER BY clicks DESC, impressions DESC LIMIT ?`
+      )
+      .all(siteId, current.from, current.to, limit);
+
+  const crawl = await db
+    .prepare(
+      `SELECT date, crawled_pages, crawl_errors, in_index, in_links, code_2xx, code_4xx, code_5xx, blocked_robots
+       FROM bing_crawl WHERE site_id = ? ORDER BY date DESC LIMIT ?`
+    )
+    .all(siteId, detail ? 14 : 1);
+
+  return {
+    linked: true,
+    url: link.bing_url,
+    status: link.status,
+    last_sync_at: link.last_sync_at,
+    last_error: link.last_error || null,
+    window: { from: current.from, to: current.to },
+    totals,
+    previous_totals: prevTotals,
+    change_pct: {
+      clicks: pctChange(totals.clicks, prevTotals.clicks),
+      impressions: pctChange(totals.impressions, prevTotals.impressions),
+    },
+    top_queries: (await rank('bing_queries', 'query')).map(({ name, ...r }) => ({ query: name, ...r })),
+    top_pages: (await rank('bing_pages', 'page')).map(({ name, ...r }) => ({ page: name, ...r })),
+    crawl: detail ? crawl : crawl[0] || null,
+  };
+}
+
+// ───── request helpers shared by the /api/agent routes ─────
+
+export function agentParams(query = {}, { defaultDays = 7 } = {}) {
+  return {
+    days: clampInt(query.days, { min: 1, max: MAX_DAYS, fallback: defaultDays }),
+    limit: clampInt(query.limit, { min: 1, max: MAX_LIMIT, fallback: 10 }),
+  };
+}
+
+export async function loadAgentSite(db, siteId) {
+  return db.prepare('SELECT id, name, domain, kind FROM sites WHERE id = ?').get(siteId);
+}
