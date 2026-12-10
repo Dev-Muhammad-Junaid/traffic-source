@@ -22,6 +22,36 @@ export function parseDateRange(query) {
   };
 }
 
+/**
+ * Bounces and average session length for a date range, read from sessions.
+ * daily_stats only carries visitors, sessions and pageviews (the tracker
+ * keeps those up to date as visits arrive), so its bounces and avg_duration
+ * columns stay at 0. Totals read from daily_stats take these two from here.
+ * `bounce_sessions` is the denominator that matches `total_bounces`.
+ */
+export async function withSessionQuality(db, siteId, totals, range) {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS sessions,
+              COALESCE(SUM(is_bounce), 0) AS bounces,
+              COALESCE(AVG(duration), 0) AS avg_duration
+       FROM sessions
+       WHERE site_id = ? AND started_at >= ? AND started_at <= ?`
+    )
+    .get(siteId, range.from, `${range.to} 23:59:59`);
+  return {
+    ...totals,
+    total_bounces: row?.bounces || 0,
+    bounce_sessions: row?.sessions || 0,
+    avg_duration: row?.avg_duration || 0,
+  };
+}
+
+export function bounceRateOf(totals) {
+  const denom = totals.bounce_sessions ?? totals.total_sessions;
+  return denom > 0 ? ((totals.total_bounces / denom) * 100).toFixed(1) : 0;
+}
+
 export async function verifySiteOwnership(siteId, userId) {
   const db = await getDb();
   return await db

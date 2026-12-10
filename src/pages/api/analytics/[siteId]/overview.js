@@ -1,6 +1,6 @@
 import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
-import { parseDateRange, verifySiteOwnership } from '@/lib/analytics';
+import { parseDateRange, verifySiteOwnership, withSessionQuality, bounceRateOf } from '@/lib/analytics';
 import {
   buildSessionFilters,
   buildPageViewFilters,
@@ -112,16 +112,13 @@ export default withAuth(async function handler(req, res) {
          WHERE site_id = ? AND date BETWEEN ? AND ?`
       )
       .get(siteId, prevRange.from, prevRange.to);
+
+    current = await withSessionQuality(db, siteId, current, range);
+    previous = await withSessionQuality(db, siteId, previous, prevRange);
   }
 
-  const bounceRate =
-    current.total_sessions > 0
-      ? ((current.total_bounces / current.total_sessions) * 100).toFixed(1)
-      : 0;
-  const prevBounceRate =
-    previous.total_sessions > 0
-      ? ((previous.total_bounces / previous.total_sessions) * 100).toFixed(1)
-      : 0;
+  const bounceRate = bounceRateOf(current);
+  const prevBounceRate = bounceRateOf(previous);
 
   // Time series — keep full period when only a day is selected; still apply other filters
   let timeSeries;
