@@ -54,15 +54,6 @@ export default function Conversions() {
         <title>{pageTitle('Conversions')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data?.site?.name} siteDomain={data?.site?.domain}>
-        <div className="page-nav">
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => router.push(`/analytics/${siteId}`)}
-          >
-            &larr; Dashboard
-          </button>
-        </div>
-
         <div className="panel" style={{ marginBottom: 20 }}>
           <div className="panel-header">
             <div className="panel-tabs">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SettingsSection, { Notice } from './SettingsSection';
 
 /**
  * Settings → Integrations card for Google Analytics 4. Reuses the Google OAuth
@@ -38,18 +39,16 @@ export default function Ga4Integration() {
   if (!status) return null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
-      <div>
-        <h3 style={{ margin: 0, fontSize: 16 }}>Google Analytics 4</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Daily GA4 reports (sessions, users, channels, sources, pages, key events) next to your own tracking.
-          Uses the OAuth client above. You can connect a different Google account from Search Console.
-        </p>
-      </div>
-      {msg && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13 }}>{msg}</div>}
-      {err && <div className="auth-error">{err}</div>}
+    <SettingsSection
+      number="02 / Google"
+      title="Google Analytics 4"
+      description={<>Daily GA4 reports (sessions, users, channels, sources, pages, key events) next to your own tracking.
+          Uses the OAuth client above. You can connect a different Google account from Search Console.</>}
+    >
+      <Notice>{msg}</Notice>
+      <Notice kind="error">{err}</Notice>
       {!status.configured && (
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Save the Google OAuth credentials in the Search Console card first.</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Save the Google OAuth credentials in the Search Console section above first.</p>
       )}
       {status.configured && status.connected && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 13, flexWrap: 'wrap' }}>
@@ -67,6 +66,6 @@ export default function Ga4Integration() {
           </p>
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }

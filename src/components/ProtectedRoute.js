@@ -14,8 +14,9 @@ export default function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="loading-screen">
+      <div className="loading-screen" role="status">
         <div className="loading-spinner" />
+        <span className="sp-meta sp-muted">Loading</span>
       </div>
     );
   }

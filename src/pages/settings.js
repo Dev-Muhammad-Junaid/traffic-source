@@ -6,15 +6,19 @@ import Ga4Integration from '@/components/settings/Ga4Integration';
 import ApiLimits from '@/components/settings/ApiLimits';
 import { useAuth } from '@/contexts/AuthContext';
 import { pageTitle } from '@/lib/brand';
+import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
 
 export default function Settings() {
   const { user } = useAuth();
   const [tab, setTab] = useState(() => {
-    if (typeof window === 'undefined') return 'profile';
+    if (typeof window === 'undefined') return 'integrations';
     const t = new URLSearchParams(window.location.search).get('tab');
-    return t === 'integrations' || t === 'backups' ? t : 'profile';
+    return t === 'profile' || t === 'backups' ? t : 'integrations';
   });
   const [name, setName] = useState(user?.name || '');
+  useEffect(() => {
+    if (user?.name) setName((current) => current || user.name);
+  }, [user?.name]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -31,53 +35,57 @@ export default function Settings() {
         <title>{pageTitle('Settings')}</title>
       </Head>
       <DashboardLayout
+        flush
         kicker="Settings / Account and integrations"
         title="Connections, limits and backups"
         aside="Google Search Console, Google Analytics and Bing connect once here; each product then picks its property in its own settings."
       >
-        <div style={{ maxWidth: 820 }}>
-          <div className="panel" style={{ marginBottom: 24 }}>
-            <div className="panel-header">
-              <div className="panel-tabs">
-                <button className={`panel-tab ${tab === 'profile' ? 'active' : ''}`} onClick={() => setTab('profile')}>Profile</button>
-                <button className={`panel-tab ${tab === 'integrations' ? 'active' : ''}`} onClick={() => setTab('integrations')}>Integrations</button>
-                <button className={`panel-tab ${tab === 'backups' ? 'active' : ''}`} onClick={() => setTab('backups')}>Backups</button>
+        <nav className="sp-tabbar" aria-label="Settings sections">
+          {[
+            ['integrations', 'Integrations'],
+            ['profile', 'Profile'],
+            ['backups', 'Backups'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className="sp-tab"
+              aria-current={tab === key ? 'page' : undefined}
+              onClick={() => {
+                setTab(key);
+                window.history.replaceState(null, '', `/settings?tab=${key}`);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        {tab === 'profile' && (
+          <SettingsSection number="01 / Account" title="Profile" description="The account that owns every product on this instance.">
+            <form onSubmit={handleUpdateProfile} className="sp-field-row">
+              <div className="form-group">
+                <label htmlFor="pf-email">Email</label>
+                <input id="pf-email" type="email" value={user?.email || ''} disabled style={{ opacity: 0.6 }} />
               </div>
-            </div>
-            <div className="panel-body" style={{ padding: 20 }}>
-              {tab === 'profile' && (
-                <form onSubmit={handleUpdateProfile} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  {message && (
-                    <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13 }}>
-                      {message}
-                    </div>
-                  )}
-                  {error && <div className="auth-error">{error}</div>}
-                  <div className="form-group">
-                    <label>Email</label>
-                    <input type="email" value={user?.email || ''} disabled style={{ opacity: 0.6 }} />
-                  </div>
-                  <div className="form-group">
-                    <label>Name</label>
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-                  </div>
-                  <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
-                    Save Changes
-                  </button>
-                </form>
-              )}
-              {tab === 'integrations' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-                  <GscIntegration />
-                  <Ga4Integration />
-                  <BingIntegration />
-                  <ApiLimits />
-                </div>
-              )}
-              {tab === 'backups' && <BackupSettings />}
-            </div>
-          </div>
-        </div>
+              <div className="form-group">
+                <label htmlFor="pf-name">Name</label>
+                <input id="pf-name" type="text" value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <button type="submit" className="btn btn-primary">Save</button>
+            </form>
+            <Notice>{message}</Notice>
+            <Notice kind="error">{error}</Notice>
+          </SettingsSection>
+        )}
+        {tab === 'integrations' && (
+          <>
+            <GscIntegration />
+            <Ga4Integration />
+            <BingIntegration />
+            <ApiLimits />
+          </>
+        )}
+        {tab === 'backups' && <BackupSettings />}
       </DashboardLayout>
     </>
   );
@@ -234,19 +242,17 @@ function GscIntegration() {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  if (!state) return <div className="loading-inline"><div className="loading-spinner" /></div>;
+  if (!state) return <SettingsSection number="01 / Google" title="Google Search Console"><div className="loading-inline"><div className="loading-spinner" /></div></SettingsSection>;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h3 style={{ margin: 0, fontSize: 16 }}>Google Search Console</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Connect once with your Google Cloud OAuth credentials. Then any site can be linked to Search Console with a single click.
-        </p>
-      </div>
+    <SettingsSection
+      number="01 / Google"
+      title="Google Search Console"
+      description={<>Connect once with your Google Cloud OAuth credentials. Then any site can be linked to Search Console with a single click.</>}
+    >
 
-      {msg && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13 }}>{msg}</div>}
-      {err && <div className="auth-error">{err}</div>}
+      <Notice>{msg}</Notice>
+      <Notice kind="error">{err}</Notice>
 
       <div>
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 }}>
@@ -318,7 +324,7 @@ function GscIntegration() {
           </button>
         )}
       </div>
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -513,21 +519,19 @@ function BackupSettings() {
     setRestoring(null);
   };
 
-  if (loading) return <div className="loading-inline"><div className="loading-spinner" /></div>;
+  if (loading) return <SettingsSection number="01 / Backups" title="Database backup"><div className="loading-inline"><div className="loading-spinner" /></div></SettingsSection>;
 
   const isConfigured = config && config.endpoint && config.bucket;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h3 style={{ margin: 0, fontSize: 16 }}>Database Backup</h3>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-muted)' }}>
-          Back up your SQLite database to any S3-compatible storage — AWS S3, DigitalOcean Spaces, Cloudflare R2, Backblaze B2, and more.
-        </p>
-      </div>
+    <SettingsSection
+      number="01 / Backups"
+      title="Database backup"
+      description={<>Back up your SQLite database to any S3-compatible storage — AWS S3, DigitalOcean Spaces, Cloudflare R2, Backblaze B2, and more.</>}
+    >
 
-      {msg && <div style={{ background: 'var(--success-light)', color: 'var(--success)', padding: '10px 14px', borderRadius: 'var(--radius)', fontSize: 13 }}>{msg}</div>}
-      {err && <div className="auth-error">{err}</div>}
+      <Notice>{msg}</Notice>
+      <Notice kind="error">{err}</Notice>
 
       {isConfigured && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, background: 'var(--success-light)', borderRadius: 'var(--radius)', fontSize: 13 }}>
@@ -712,7 +716,7 @@ function BackupSettings() {
           </table>
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 

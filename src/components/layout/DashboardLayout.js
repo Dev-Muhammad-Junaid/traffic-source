@@ -49,7 +49,7 @@ function formatDay(iso) {
  * `bare` renders only the nav and sheet so a page (the portfolio) can lay
  * out its own header rows.
  */
-export default function DashboardLayout({ children, siteId, siteName, siteDomain, bare = false, title, kicker, aside }) {
+export default function DashboardLayout({ children, siteId, siteName, siteDomain, bare = false, flush = false, title, kicker, aside }) {
   const router = useRouter();
   const { sites } = useSites();
   const site = siteId ? sites.find((s) => String(s.id) === String(siteId)) : null;
@@ -82,7 +82,7 @@ export default function DashboardLayout({ children, siteId, siteName, siteDomain
                   </div>
                 )
               )}
-              <main className="sp-main">{children}</main>
+              <main className={`sp-main${flush ? ' is-flush' : ''}`}>{children}</main>
             </>
           )}
           <div className="sp-row sp-hatch" aria-hidden="true" style={{ borderTop: '1px solid var(--rule)' }} />

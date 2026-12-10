@@ -11,11 +11,11 @@ import ChannelIcon from '@/components/ui/ChannelIcon';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const periods = [
-  { value: '24h', label: '1D' },
-  { value: '7d', label: '7D' },
-  { value: '30d', label: '1M' },
-  { value: '90d', label: '3M' },
-  { value: '12m', label: '1Y' },
+  { value: '24h', label: '1D', long: 'Last 24 hours' },
+  { value: '7d', label: '7D', long: 'Last 7 days' },
+  { value: '30d', label: '30D', long: 'Last 30 days' },
+  { value: '90d', label: '90D', long: 'Last 90 days' },
+  { value: '12m', label: '12M', long: 'Last 12 months' },
 ];
 
 export default function PublicAnalytics() {
@@ -88,75 +88,58 @@ export default function PublicAnalytics() {
       <Head>
         <title>{data.site?.name || 'Analytics'} - Public Analytics</title>
       </Head>
-      <div className="app-layout">
-        <header className="app-header">
-          <div className="app-header-left">
-            <span className="app-logo" style={{ cursor: 'default' }}>
-              <svg width="22" height="22" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-                <path fill="currentColor" d="M49.501 8.249L38.251 20.75h-5l-11.25 12.499H17l-11.25 12.5V2H2v60h60V8.249H49.501M27.626 56.375h-9.688V35.124h9.688v21.251m16.25 0h-9.688v-33.75h9.688v33.75m16.249 0h-9.687V10.124h9.687v46.251"/>
-              </svg>
-              Traffic Source
+      <div className="sp-app">
+        <div className="sp-grain" aria-hidden="true" />
+        <nav className="sp-nav" aria-label="Public dashboard">
+          <div className="sp-nav-left">
+            <span className="sp-nav-brand">
+              <i aria-hidden="true" />
+              {data.site?.name || data.site?.domain}
             </span>
           </div>
-          <div className="app-header-right">
-            <span style={{ fontSize: 12, color: 'var(--text-muted)', padding: '4px 10px', background: 'var(--bg-card)', borderRadius: 6, border: '1px solid var(--border-light)' }}>
-              Public Dashboard
-            </span>
-            <button className="btn-ghost theme-toggle" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-              {theme === 'dark' ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5" />
-                  <line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" />
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                  <line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" />
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              )}
+          <div className="sp-nav-right">
+            <span className="sp-nav-link" style={{ cursor: 'default' }}>Public dashboard</span>
+            <button
+              type="button"
+              className="sp-nav-link"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to paper (light) theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? 'Paper' : 'Dark'}
             </button>
           </div>
-        </header>
-
-        <main className="app-content">
-          <div className="page-header">
-            <div className="page-header-site">
+        </nav>
+        <div className="sp-frame">
+          <div className="sp-row sp-head">
+            <div className="sp-head-text">
+              <div className="sp-kicker">Public dashboard / {periods.find((p) => p.value === period)?.long}</div>
+              <h1 className="sp-display">{data.site?.name || data.site?.domain}</h1>
               {data.site?.domain && (
-                <img
-                  src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.site.domain)}&sz=32`}
-                  alt=""
-                  width={24}
-                  height={24}
-                  className="page-header-favicon"
-                  onError={(e) => { e.target.style.display = 'none'; }}
-                />
+                <div className="sp-head-sub sp-meta">
+                  <img
+                    src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(data.site.domain)}&sz=64`}
+                    alt=""
+                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  />
+                  <span>{data.site.domain}</span>
+                </div>
               )}
-              <div>
-                <h1 className="page-header-name">{data.site?.name || data.site?.domain}</h1>
-                {data.site?.name && data.site?.domain && (
-                  <span className="page-header-domain">{data.site.domain}</span>
-                )}
-              </div>
             </div>
-            <div className="date-picker">
+            <div className="sp-chips" role="group" aria-label="Date range">
               {periods.map((p) => (
-                <button
-                  key={p.value}
-                  className={period === p.value ? 'active' : ''}
-                  onClick={() => setPeriod(p.value)}
-                >
+                <button key={p.value} type="button" className="sp-chip" aria-pressed={period === p.value} onClick={() => setPeriod(p.value)}>
                   {p.label}
                 </button>
               ))}
             </div>
+            <span className="sp-dot is-left" style={{ top: 30 }} />
+            <span className="sp-dot is-right" style={{ top: 30 }} />
           </div>
-
+          <main className="sp-main">
           <MetricStrip metrics={[
             { label: 'Visitors', value: data.current.visitors, change: data.changes.visitors },
             { label: 'Pageviews', value: data.current.pageViews, change: data.changes.pageViews },
-            { label: 'Bounce rate', value: data.current.bounceRate, change: data.changes.bounceRate, format: 'percent' },
+            { label: 'Bounce rate', value: data.current.bounceRate, change: data.changes.bounceRate, format: 'percent', lowerIsBetter: true },
             { label: 'Session time', value: data.current.avgDuration, change: data.changes.avgDuration, format: 'duration' },
           ]} />
 
@@ -227,10 +210,18 @@ export default function PublicAnalytics() {
             />
           </div>
 
-          <div style={{ textAlign: 'center', padding: '24px 0', fontSize: 12, color: 'var(--text-muted)' }}>
-            Powered by <a href="https://github.com/mddanishyusuf/traffic-source" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text)', fontWeight: 600 }}>Traffic Source</a>
+          </main>
+          <div className="sp-row sp-hatch" aria-hidden="true" style={{ borderTop: '1px solid var(--rule)' }} />
+          <div className="sp-foot sp-meta">
+            <span>Read-only. Revenue and conversions are not shown.</span>
+            <span className="sp-muted">
+              Powered by{' '}
+              <a href="https://github.com/mddanishyusuf/traffic-source" target="_blank" rel="noopener noreferrer">
+                Traffic Source
+              </a>
+            </span>
           </div>
-        </main>
+        </div>
       </div>
     </>
   );

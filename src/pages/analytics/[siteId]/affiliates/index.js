@@ -58,12 +58,6 @@ export default function Affiliates() {
         <title>{pageTitle('Affiliates')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data?.site?.name} siteDomain={data?.site?.domain}>
-        <div className="page-nav">
-          <button className="btn btn-secondary btn-sm" onClick={() => router.push(`/analytics/${siteId}`)}>
-            &larr; Dashboard
-          </button>
-        </div>
-
         {/* Affiliates table */}
         <div className="panel" style={{ marginBottom: 20 }}>
           <div className="panel-header">
@@ -166,9 +160,9 @@ export default function Affiliates() {
                             Copy Link
                           </button>
                           <button
-                            className="btn btn-sm"
+                            className="btn btn-secondary btn-sm"
                             onClick={() => handleDelete(a.id)}
-                            style={{ color: 'var(--danger, #e53e3e)' }}
+                            style={{ color: 'var(--down)' }}
                             title="Delete affiliate"
                           >
                             Delete

@@ -6,13 +6,17 @@ export default function MetricStrip({ metrics }) {
         const changeVal = m.change;
         const isUp = changeVal > 0;
         const isDown = changeVal < 0;
+        // The arrow follows the number; the colour follows whether that is good.
+        // For metrics like bounce rate, lower is better.
+        const isGood = m.lowerIsBetter ? isDown : isUp;
+        const isBad = m.lowerIsBetter ? isUp : isDown;
 
         return (
           <div className="metric-item" key={i}>
             <div className="metric-item-label">{m.label}</div>
             <div className="metric-item-value">{formatted}</div>
             {changeVal !== undefined && changeVal !== null && (
-              <div className={`metric-item-change ${isUp ? 'up' : isDown ? 'down' : ''}`}>
+              <div className={`metric-item-change ${isGood ? 'up' : isBad ? 'down' : ''}`}>
                 {isDown ? '' : '+'}{changeVal}% {isUp ? '\u2191' : isDown ? '\u2193' : ''}
               </div>
             )}

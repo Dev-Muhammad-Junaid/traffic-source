@@ -220,7 +220,7 @@ export default function Analytics() {
             { label: 'Pageviews', value: current.pageViews, change: usingDayGeo ? undefined : data.changes.pageViews },
             { label: 'Revenue', value: conv.revenue || 0, format: 'currency' },
             { label: 'Conversion rate', value: conv.conversionRate || 0, format: 'percent' },
-            { label: 'Bounce rate', value: current.bounceRate, change: usingDayGeo ? undefined : data.changes.bounceRate, format: 'percent' },
+            { label: 'Bounce rate', value: current.bounceRate, change: usingDayGeo ? undefined : data.changes.bounceRate, format: 'percent', lowerIsBetter: true },
             { label: 'Session time', value: current.avgDuration, change: usingDayGeo ? undefined : data.changes.avgDuration, format: 'duration' },
           ]} />
 

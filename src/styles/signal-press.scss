@@ -816,7 +816,7 @@ html[data-theme='dark'] .sp-tab[aria-current='page'] {
     }
 }
 
-.page-header {
+.sp-app .page-header {
     display: none; // the shell header replaces it
 }
 .page-title {
@@ -1085,3 +1085,275 @@ html[data-theme='dark'] .sp-tab[aria-current='page'] {
         font-size: 12px;
     }
 }
+
+// ───── Settings sheet ─────
+.sp-main.is-flush {
+    padding: 0;
+}
+.sp-setting {
+    display: grid;
+    grid-template-columns: minmax(240px, 34%) minmax(0, 1fr);
+    border-bottom: 1px solid var(--rule);
+    &:last-child {
+        border-bottom: 0;
+    }
+    &.is-danger .sp-kicker,
+    &.is-danger .sp-setting-title {
+        color: var(--down);
+    }
+}
+.sp-setting-side {
+    padding: 28px 24px 28px 28px;
+    border-right: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.sp-setting-title {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 30px;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin: 0;
+    text-wrap: balance;
+}
+.sp-setting-note {
+    color: var(--ink-muted-strong);
+    font-size: 14px;
+    line-height: 1.5;
+    p {
+        margin: 0 0 8px;
+    }
+}
+.sp-setting-body {
+    padding: 28px 28px 32px 24px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    > p {
+        margin: 0;
+        color: var(--ink-muted-strong);
+        font-size: 14px;
+        line-height: 1.5;
+    }
+    h3 {
+        font-family: var(--font-tag);
+        font-weight: 600;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        margin: 0;
+    }
+}
+.sp-notice {
+    border-left: 3px solid var(--up);
+    background: var(--surface-sunk);
+    padding: 10px 14px;
+    font-size: 14px;
+    &.is-error {
+        border-left-color: var(--down);
+        color: var(--down);
+    }
+}
+.sp-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.sp-field-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    > .form-group {
+        flex: 1 1 220px;
+    }
+}
+.sp-copyline {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    code {
+        flex: 1;
+        min-width: 0;
+        padding: 9px 12px;
+        border: 1px solid var(--rule);
+        background: var(--surface-sunk);
+        font: 500 13px var(--font-mono);
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}
+// Settings tab band (global settings), same as the product tab bar.
+.sp-tabbar button.sp-tab {
+    background: transparent;
+    cursor: pointer;
+    &[aria-current='page'] {
+        background: var(--surface);
+        color: var(--ink);
+    }
+}
+html[data-theme='dark'] .sp-tabbar button.sp-tab[aria-current='page'] {
+    background: var(--cta);
+    color: var(--on-cta);
+}
+
+// Code snippets in Signal Press colours.
+html:root,
+html[data-theme] {
+    --code-bg: var(--surface-sunk);
+    --code-border: var(--rule);
+    --code-text: var(--ink);
+    --code-btn-bg: var(--surface);
+    --code-btn-border: var(--rule);
+    --code-btn-text: var(--ink);
+    --code-btn-hover-bg: var(--cta);
+    --code-btn-hover-text: var(--on-cta);
+    --hl-comment: var(--ink-muted);
+    --hl-string: var(--link);
+    --hl-keyword: var(--swatch-clock);
+    --hl-tag: var(--swatch-core);
+    --hl-literal: var(--swatch-overclock);
+    --hl-line-bg: color-mix(in srgb, var(--chart-1) 30%, transparent);
+    --hl-line-border: var(--chart-5);
+}
+html[data-theme='dark'] {
+    --hl-keyword: var(--chart-2);
+    --hl-tag: var(--swatch-signal);
+}
+.code-block {
+    border-radius: 0 !important;
+    pre,
+    code {
+        font-family: var(--font-mono) !important;
+    }
+    button {
+        border-radius: 0 !important;
+        font-family: var(--font-tag) !important;
+        text-transform: uppercase;
+    }
+}
+
+@media (max-width: 800px) {
+    .sp-setting {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .sp-setting-side {
+        border-right: 0;
+        padding: 22px 16px 0;
+    }
+    .sp-setting-body {
+        padding: 16px 16px 24px;
+    }
+}
+
+// ───── Auth and loading ─────
+.auth-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    i {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: repeating-linear-gradient(-45deg, var(--ink) 0 1.5px, transparent 1.5px 3px);
+    }
+}
+.auth-card {
+    padding: 36px 40px 40px;
+    h1 {
+        line-height: 1;
+        margin-bottom: 10px;
+    }
+}
+.loading-screen {
+    flex-direction: column;
+    gap: 14px;
+}
+.loading-spinner {
+    border-color: var(--rule-table) !important;
+    border-top-color: var(--ink) !important;
+}
+
+// ───── Partner (affiliate) dashboard ─────
+.shared-page {
+    background: var(--surface);
+    padding: 0 20px;
+}
+.shared-container {
+    border-inline: 1px solid var(--rule);
+    min-height: 100vh;
+    padding: 40px 28px;
+}
+.shared-header {
+    gap: 12px 24px !important;
+    align-items: flex-end !important;
+}
+.shared-title {
+    font-family: var(--font-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(36px, 5vw, 56px) !important;
+    letter-spacing: -0.04em !important;
+    line-height: 0.95 !important;
+}
+.shared-subtitle {
+    font-family: var(--font-tag);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--sp-accent) !important;
+}
+.shared-period-tabs {
+    gap: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+}
+.shared-period-tab {
+    border: 1px solid var(--rule) !important;
+    margin-left: -1px;
+    border-radius: 0 !important;
+    font-family: var(--font-tag) !important;
+    text-transform: uppercase;
+    color: var(--ink) !important;
+    &.active {
+        background: var(--ink) !important;
+        color: var(--surface) !important;
+    }
+}
+.shared-metrics {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+    gap: 1px !important;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+}
+.shared-metric {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--surface) !important;
+}
+.shared-metric-value {
+    font-family: var(--font-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: -0.04em;
+}
+.shared-metric-label {
+    font-family: var(--font-tag);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+.shared-panel {
+    border-radius: 0 !important;
+    border-color: var(--rule) !important;
+}
+.shared-panel-title {
+    font-family: var(--font-tag) !important;
+    text-transform: uppercase;
+}
+

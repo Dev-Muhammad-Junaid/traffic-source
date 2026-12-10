@@ -79,5 +79,8 @@ describe('bounce rate and session time without filters', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.current.bounceRate).toBe(75);
     expect(res.body.current.avgDuration).toBe(25);
+    // The chart needs a list of days, not a pending query.
+    expect(Array.isArray(res.body.timeSeries)).toBe(true);
+    expect(res.body.timeSeries.length).toBeGreaterThan(0);
   });
 });
