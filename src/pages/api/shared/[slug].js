@@ -1,5 +1,5 @@
 import { getDb } from '@/lib/db';
-import { parseDateRange } from '@/lib/analytics';
+import { parseDateRange, withSessionQuality, bounceRateOf } from '@/lib/analytics';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -58,12 +58,12 @@ export default async function handler(req, res) {
     )
     .get(siteId, prevRange.from, prevRange.to);
 
-  const bounceRate = current.total_sessions > 0
-    ? ((current.total_bounces / current.total_sessions) * 100).toFixed(1)
-    : 0;
-  const prevBounceRate = previous.total_sessions > 0
-    ? ((previous.total_bounces / previous.total_sessions) * 100).toFixed(1)
-    : 0;
+  const currentQ = await withSessionQuality(db, siteId, current, range);
+  const previousQ = await withSessionQuality(db, siteId, previous, prevRange);
+  current.avg_duration = currentQ.avg_duration;
+  previous.avg_duration = previousQ.avg_duration;
+  const bounceRate = bounceRateOf(currentQ);
+  const prevBounceRate = bounceRateOf(previousQ);
 
   // Time series
   let timeSeries;
