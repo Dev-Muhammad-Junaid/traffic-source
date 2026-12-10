@@ -271,13 +271,6 @@ html[data-theme='dark'] .sp-grain {
     text-transform: none;
     color: var(--ink);
     white-space: nowrap;
-    i {
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        background: repeating-linear-gradient(-45deg, var(--ink) 0 1.5px, transparent 1.5px 3px);
-        flex-shrink: 0;
-    }
 }
 .sp-nav-link {
     display: flex;
@@ -1256,11 +1249,8 @@ html[data-theme='dark'] {
     align-items: center;
     gap: 10px;
     margin-bottom: 18px;
-    i {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        background: repeating-linear-gradient(-45deg, var(--ink) 0 1.5px, transparent 1.5px 3px);
+    svg {
+        color: var(--ink);
     }
 }
 .auth-card {

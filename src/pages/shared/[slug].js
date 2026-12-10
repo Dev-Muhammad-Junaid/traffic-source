@@ -7,6 +7,7 @@ import CombinedChart from '@/components/charts/CombinedChart';
 import { getCountryName } from '@/lib/formatters';
 import CountryFlag from '@/components/ui/CountryFlag';
 import TechIcon from '@/components/ui/TechIcon';
+import BrandMark from '@/components/ui/BrandMark';
 import ChannelIcon from '@/components/ui/ChannelIcon';
 import { useTheme } from '@/contexts/ThemeContext';
 
@@ -93,7 +94,7 @@ export default function PublicAnalytics() {
         <nav className="sp-nav" aria-label="Public dashboard">
           <div className="sp-nav-left">
             <span className="sp-nav-brand">
-              <i aria-hidden="true" />
+              <BrandMark size={18} />
               {data.site?.name || data.site?.domain}
             </span>
           </div>

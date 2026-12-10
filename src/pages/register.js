@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import Head from 'next/head';
+import BrandMark from '@/components/ui/BrandMark';
 import { APP_NAME, pageTitle } from '@/lib/brand';
 import { useRouter } from 'next/router';
 
@@ -70,7 +71,7 @@ export default function Register() {
       </Head>
       <div className="auth-page">
         <div className="auth-card">
-          <div className="auth-logo sp-kicker"><i aria-hidden="true" />Set up</div>
+          <div className="auth-logo sp-kicker"><BrandMark size={22} />Set up</div>
           <h1>{APP_NAME}</h1>
           <p className="auth-subtitle">
             {registrationOpen ? 'Create your account' : 'Create your admin account'}
