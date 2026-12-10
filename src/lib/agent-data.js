@@ -4,7 +4,7 @@
  * numbers and capped lists, so an agent can read a week of data in one call.
  */
 import { buildInternalExclusion } from './session-filters';
-import { channelSql, aiAssistantSql } from './channels';
+import { channelSql, aiAssistantSql, classifyAiAssistant } from './channels';
 
 export const MAX_DAYS = 90;
 export const MAX_LIMIT = 50;
@@ -501,6 +501,121 @@ export async function bingSearchSummary(db, siteId, { days = 7, limit = 10, now,
     top_pages: (await rank('bing_pages', 'page')).map(({ name, ...r }) => ({ page: name, ...r })),
     crawl: detail ? crawl : crawl[0] || null,
   };
+}
+
+// ───── Google Analytics 4 (stored by ga4-sync) ─────
+
+/**
+ * GA4 is synced through yesterday, so its window ends yesterday. Sources are
+ * also run through the AI-assistant classifier, so GA4's view of AI referrals
+ * can be compared with the first-party tracker's.
+ */
+export async function ga4Summary(db, siteId, { days = 7, limit = 10, now, detail = false } = {}) {
+  const link = await db.prepare('SELECT * FROM ga4_site_links WHERE site_id = ?').get(siteId);
+  if (!link) return { linked: false };
+  const { current, previous } = searchWindows(days, now, 1);
+
+  const totalsFor = async (win) => {
+    const r = await db
+      .prepare(
+        `SELECT COALESCE(SUM(sessions), 0) AS sessions, COALESCE(SUM(users), 0) AS users,
+                COALESCE(SUM(new_users), 0) AS new_users, COALESCE(SUM(pageviews), 0) AS pageviews,
+                COALESCE(SUM(engaged_sessions), 0) AS engaged_sessions,
+                COALESCE(SUM(avg_session_duration * sessions), 0) AS dur_num,
+                COALESCE(SUM(key_events), 0) AS key_events
+         FROM ga4_daily WHERE site_id = ? AND date BETWEEN ? AND ?`
+      )
+      .get(siteId, win.from, win.to);
+    return {
+      sessions: r?.sessions || 0,
+      users: r?.users || 0,
+      new_users: r?.new_users || 0,
+      pageviews: r?.pageviews || 0,
+      engagement_rate: r?.sessions ? round((r.engaged_sessions / r.sessions) * 100, 1) : 0,
+      avg_session_duration_s: r?.sessions ? Math.round(r.dur_num / r.sessions) : 0,
+      key_events: round(r?.key_events || 0, 1),
+    };
+  };
+  const totals = await totalsFor(current);
+  const prev = await totalsFor(previous);
+
+  const channels = await db
+    .prepare(
+      `SELECT channel_group AS channel, SUM(sessions) AS sessions, SUM(engaged_sessions) AS engaged_sessions,
+              ROUND(SUM(key_events), 1) AS key_events
+       FROM ga4_daily_channels WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY channel_group ORDER BY sessions DESC`
+    )
+    .all(siteId, current.from, current.to);
+
+  const sourceRows = await db
+    .prepare(
+      `SELECT source, medium, SUM(sessions) AS sessions, ROUND(SUM(key_events), 1) AS key_events
+       FROM ga4_daily_channels WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY source, medium ORDER BY sessions DESC`
+    )
+    .all(siteId, current.from, current.to);
+
+  const aiByAssistant = new Map();
+  for (const r of sourceRows) {
+    const assistant = classifyAiAssistant({ referrer_domain: r.source, utm_source: r.source });
+    if (!assistant) continue;
+    const a = aiByAssistant.get(assistant) || { assistant, sessions: 0, key_events: 0 };
+    a.sessions += r.sessions || 0;
+    a.key_events = round(a.key_events + (r.key_events || 0), 1);
+    aiByAssistant.set(assistant, a);
+  }
+  const ai = [...aiByAssistant.values()].sort((a, b) => b.sessions - a.sessions);
+
+  const topPages = await db
+    .prepare(
+      `SELECT page_path AS path, SUM(pageviews) AS pageviews, SUM(users) AS users
+       FROM ga4_daily_pages WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY page_path ORDER BY pageviews DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.to, limit);
+  const landingPages = await db
+    .prepare(
+      `SELECT landing_page AS path, SUM(sessions) AS sessions,
+              CASE WHEN SUM(sessions) > 0 THEN ROUND(SUM(engaged_sessions) * 100.0 / SUM(sessions), 1) ELSE 0 END AS engagement_rate,
+              ROUND(SUM(key_events), 1) AS key_events
+       FROM ga4_daily_landing_pages WHERE site_id = ? AND date BETWEEN ? AND ?
+       GROUP BY landing_page ORDER BY sessions DESC LIMIT ?`
+    )
+    .all(siteId, current.from, current.to, limit);
+
+  const out = {
+    linked: true,
+    property_id: link.property_id,
+    property_name: link.property_name,
+    status: link.status,
+    last_sync_at: link.last_sync_at,
+    last_error: link.last_error || null,
+    window: current,
+    previous_window: previous,
+    totals,
+    previous_totals: prev,
+    change_pct: {
+      sessions: pctChange(totals.sessions, prev.sessions),
+      users: pctChange(totals.users, prev.users),
+      pageviews: pctChange(totals.pageviews, prev.pageviews),
+      key_events: pctChange(totals.key_events, prev.key_events),
+    },
+    channels,
+    ai_assistants: { sessions: ai.reduce((n, a) => n + a.sessions, 0), by_assistant: ai },
+    top_sources: sourceRows.slice(0, limit),
+    top_pages: topPages,
+    landing_pages: landingPages,
+  };
+  if (detail) {
+    out.daily = await db
+      .prepare(
+        `SELECT date, sessions, users, pageviews, engaged_sessions, ROUND(key_events, 1) AS key_events
+         FROM ga4_daily WHERE site_id = ? AND date BETWEEN ? AND ? ORDER BY date ASC`
+      )
+      .all(siteId, current.from, current.to);
+  }
+  return out;
 }
 
 // ───── request helpers shared by the /api/agent routes ─────
