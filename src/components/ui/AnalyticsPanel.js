@@ -13,13 +13,18 @@ export default function AnalyticsPanel({
   onRowClick,
   activeFilter,
   renderDetails,
+  limit = 10,
 }) {
   const [activeTab, setActiveTab] = useState(defaultTab || (tabs && tabs[0]?.key));
   const [expanded, setExpanded] = useState(null);
+  const [showAll, setShowAll] = useState(false);
 
   const activeData = tabs ? data?.[activeTab] || [] : data || [];
   const totalValue = activeData.reduce((sum, row) => sum + (row[valueKey] || 0), 0);
   const maxValue = Math.max(...activeData.map((r) => r[valueKey] || 0), 1);
+  // Long lists are cut to the top rows so paired panels stay level; a short tail is shown whole.
+  const capped = !showAll && activeData.length > limit + 2;
+  const visible = capped ? activeData.slice(0, limit) : activeData;
 
   return (
     <div className="panel">
@@ -29,7 +34,10 @@ export default function AnalyticsPanel({
             <button
               key={tab.key}
               className={`panel-tab ${activeTab === tab.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setActiveTab(tab.key);
+                setShowAll(false);
+              }}
             >
               {tab.label}
             </button>
@@ -41,7 +49,7 @@ export default function AnalyticsPanel({
         {activeData.length === 0 ? (
           <div className="empty-state"><p>No data yet</p></div>
         ) : (
-          activeData.map((row, i) => {
+          visible.map((row, i) => {
             const rowValue = row[valueKey] || 0;
             const sharePct = totalValue > 0 ? (rowValue / totalValue) * 100 : 0;
             const barPct = barByTotal
@@ -94,6 +102,11 @@ export default function AnalyticsPanel({
           })
         )}
       </div>
+      {activeData.length > limit + 2 && (
+        <button type="button" className="panel-more" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'Show top ' + limit : `Show all ${activeData.length}`}
+        </button>
+      )}
     </div>
   );
 }

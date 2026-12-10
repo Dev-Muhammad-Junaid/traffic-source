@@ -1,5 +1,6 @@
 import { withAuth } from '@/lib/withAuth';
 import { getDb } from '@/lib/db';
+import { publicSite } from '@/lib/analytics';
 
 export default withAuth(async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -33,7 +34,7 @@ const session = await stripe.checkout.sessions.create({
 });`;
 
   res.status(200).json({
-    site,
+    site: publicSite(site),
     trackingSnippet,
     stripeSnippet,
   });

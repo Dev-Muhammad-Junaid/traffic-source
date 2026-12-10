@@ -4,6 +4,7 @@ import Head from 'next/head';
 import { pageTitle } from '@/lib/brand';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
+import MetricStrip from '@/components/ui/MetricStrip';
 import { useDateRange } from '@/contexts/DateRangeContext';
 
 export default function BingPage() {
@@ -115,15 +116,18 @@ function Dashboard({ data, onSync, syncing }) {
         </div>
       </div>
       {data.link.lastError && <div className="auth-error" style={{ marginBottom: 16 }}>{data.link.lastError}</div>}
-      <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
-        <Stat label="Clicks" value={totals.clicks || 0} />
-        <Stat label="Impressions" value={totals.impressions || 0} />
-        <Stat label="CTR" value={`${((totals.ctr || 0) * 100).toFixed(1)}%`} />
-        <Stat label="Indexed pages" value={latestCrawl?.in_index ?? '—'} />
-      </div>
+      <MetricStrip
+        metrics={[
+          { label: 'Clicks', value: totals.clicks || 0 },
+          { label: 'Impressions', value: totals.impressions || 0 },
+          { label: 'CTR', value: Math.round((totals.ctr || 0) * 1000) / 10, format: 'percent' },
+          { label: 'Indexed pages', value: latestCrawl?.in_index ?? null },
+        ]}
+      />
+
       <div className="panel" style={{ marginBottom: 20 }}>
         <div className="chart-panel-header"><span className="chart-panel-hint">Bing clicks</span></div>
-        <TimeSeriesChart data={chart} dataKey="page_views" />
+        <TimeSeriesChart data={chart} dataKey="page_views" emptyText="No Bing clicks in this period" />
       </div>
       {!data.daily?.length && (
         <div className="panel" style={{ padding: 16, marginBottom: 20, fontSize: 13, color: 'var(--text-muted)' }}>
@@ -154,14 +158,6 @@ function Dashboard({ data, onSync, syncing }) {
   );
 }
 
-function Stat({ label, value }) {
-  return (
-    <div className="panel" style={{ padding: 16 }}>
-      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{label}</div>
-      <div style={{ fontSize: 34, lineHeight: 1, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em' }}>{typeof value === 'number' ? value.toLocaleString() : value}</div>
-    </div>
-  );
-}
 
 function RankTable({ title, rows }) {
   return (

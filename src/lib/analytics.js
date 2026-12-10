@@ -52,11 +52,21 @@ export function bounceRateOf(totals) {
   return denom > 0 ? ((totals.total_bounces / denom) * 100).toFixed(1) : 0;
 }
 
+/**
+ * The site if this user owns it. The Stripe secret key never leaves the
+ * server: it is dropped here (several routes send the site to the browser)
+ * and replaced by a stripe_connected flag.
+ */
 export async function verifySiteOwnership(siteId, userId) {
   const db = await getDb();
-  return await db
-    .prepare('SELECT * FROM sites WHERE id = ? AND user_id = ?')
-    .get(siteId, userId);
+  const row = await db.prepare('SELECT * FROM sites WHERE id = ? AND user_id = ?').get(siteId, userId);
+  return publicSite(row);
+}
+
+export function publicSite(row) {
+  if (!row) return row;
+  const { stripe_secret_key: key, ...rest } = row;
+  return { ...rest, stripe_connected: Boolean(key) };
 }
 
 export async function getBreakdown(siteId, dateRange, table, groupField, limit = 20) {

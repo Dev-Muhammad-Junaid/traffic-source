@@ -4,12 +4,13 @@ import Head from 'next/head';
 import { pageTitle } from '@/lib/brand';
 import {
   LuSearch, LuTrendingUp, LuTrendingDown, LuTarget, LuLightbulb, LuSparkles, LuSkull,
-  LuMousePointerClick, LuEye, LuPercent, LuArrowUpRight, LuArrowDownRight, LuExternalLink, LuUnlink,
+  LuArrowUpRight, LuArrowDownRight, LuExternalLink, LuUnlink,
   LuGlobe, LuMonitor, LuSmartphone, LuTablet, LuChevronRight,
 } from 'react-icons/lu';
 import { getCountryName } from '@/lib/formatters';
 import CountryFlag from '@/components/ui/CountryFlag';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import MetricStrip from '@/components/ui/MetricStrip';
 import { useDateRange } from '@/contexts/DateRangeContext';
 
 export default function GscPage() {
@@ -226,12 +227,14 @@ function Dashboard({ data, onUnlink, onSync, syncing }) {
       )}
 
       {/* Metric strip */}
-      <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
-        <MetricCard icon={LuMousePointerClick} label="Clicks" value={fmtNum(clicks)} cur={clicks} prev={clicksPrev} days={data.days} />
-        <MetricCard icon={LuEye} label="Impressions" value={fmtNum(imps)} cur={imps} prev={impsPrev} days={data.days} />
-        <MetricCard icon={LuPercent} label="Avg. CTR" value={(avgCtr * 100).toFixed(1) + '%'} cur={avgCtr} prev={avgCtrPrev} days={data.days} />
-        <MetricCard icon={LuTarget} label="Avg. Position" value={avgPos.toFixed(1)} cur={avgPos} prev={avgPosPrev} days={data.days} invert />
-      </div>
+      <MetricStrip
+        metrics={[
+          { label: 'Clicks', value: clicks, change: pctOf(clicks, clicksPrev) },
+          { label: 'Impressions', value: imps, change: pctOf(imps, impsPrev) },
+          { label: 'Avg. CTR', value: Math.round(avgCtr * 1000) / 10, format: 'percent', change: pctOf(avgCtr, avgCtrPrev) },
+          { label: 'Avg. position', value: avgPos.toFixed(1), change: pctOf(avgPos, avgPosPrev), lowerIsBetter: true },
+        ]}
+      />
 
       {/* Trend chart */}
       <GscChart data={data.timeSeries || []} days={data.days} />
@@ -250,28 +253,10 @@ function Dashboard({ data, onUnlink, onSync, syncing }) {
 // Metric card
 // ─────────────────────────────────────────────────────────────────
 
-function MetricCard({ icon: Icon, label, value, cur, prev, invert, days }) {
-  const delta = (cur || 0) - (prev || 0);
-  const pct = prev ? Math.round((delta / prev) * 100) : 0;
-  // For position, lower is better — invert direction
-  const positive = invert ? delta < 0 : delta > 0;
-  const ArrowIcon = positive ? LuArrowUpRight : LuArrowDownRight;
-  const color = positive ? 'var(--success)' : 'var(--danger)';
-
-  return (
-    <div className="panel" style={{ padding: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: 12, fontWeight: 500, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-        <Icon size={14} /> {label}
-      </div>
-      <div style={{ fontSize: 34, fontFamily: 'var(--font-display)', fontWeight: 400, letterSpacing: '-0.03em', lineHeight: 1, marginTop: 8, color: 'var(--text)' }}>{value}</div>
-      {prev > 0 && (
-        <div style={{ fontSize: 12, marginTop: 4, color, display: 'flex', alignItems: 'center', gap: 4 }}>
-          <ArrowIcon size={12} />
-          {Math.abs(pct)}% vs previous {days}d
-        </div>
-      )}
-    </div>
-  );
+// Percent change vs the previous period, for MetricStrip (undefined when there is none).
+function pctOf(cur, prev) {
+  if (!prev) return undefined;
+  return Math.round((((cur || 0) - prev) / prev) * 100);
 }
 
 // ─────────────────────────────────────────────────────────────────

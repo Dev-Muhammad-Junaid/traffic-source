@@ -131,7 +131,7 @@ export default withAuth(async function handler(req, res) {
   }
 
   res.status(200).json({
-    site: { id: site.id, name: site.name, domain: site.domain },
+    site: { id: site.id, name: site.name, domain: site.domain, stripe_connected: site.stripe_connected },
     conversions: enriched,
     pagination: {
       page: pageNum,
