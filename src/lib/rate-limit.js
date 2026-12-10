@@ -24,8 +24,14 @@ export const PROVIDERS = {
   ga4: { label: 'Google Analytics', dailyCap: 1000, cooldownMs: 60 * 60 * 1000 },
   // Bing Webmaster: no published quota; it throttles by IP (ThrottleIP).
   bing: { label: 'Bing Webmaster', dailyCap: 500, cooldownMs: 15 * 60 * 1000 },
-  // oauth2.googleapis.com token refreshes.
+  // oauth2.googleapis.com token refreshes (user OAuth and service accounts).
   google_oauth: { label: 'Google sign-in', dailyCap: 2000, cooldownMs: 5 * 60 * 1000 },
+  // App Store Connect API: about 3,600 requests/hour per key.
+  app_store: { label: 'App Store Connect', dailyCap: 1500, cooldownMs: 60 * 60 * 1000 },
+  // Public iTunes lookup: about 20 calls/minute.
+  itunes: { label: 'App Store ratings', dailyCap: 300, cooldownMs: 15 * 60 * 1000 },
+  // Play Console reports (Cloud Storage), reviews (200 GETs/hour) and vitals.
+  google_play: { label: 'Google Play', dailyCap: 1000, cooldownMs: 60 * 60 * 1000 },
 };
 
 export class RateLimitError extends Error {

@@ -26,6 +26,9 @@ const CRON_ROUTES = {
 	"15 4 * * *": "/api/cron/bing-sync",
 	// Google Analytics 4 daily reports. GA4 finishes processing a day within ~24h.
 	"45 5 * * *": "/api/cron/ga4-sync",
+	// App Store and Google Play. Apple's daily sales report is ready by ~8am
+	// Pacific (16:00 UTC); Play Console files land a few days late anyway.
+	"30 17 * * *": "/api/cron/apps-sync",
 };
 
 export default {

@@ -4,6 +4,8 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import BingIntegration from '@/components/settings/BingIntegration';
 import Ga4Integration from '@/components/settings/Ga4Integration';
 import ApiLimits from '@/components/settings/ApiLimits';
+import AppStoreIntegration from '@/components/settings/AppStoreIntegration';
+import GooglePlayIntegration from '@/components/settings/GooglePlayIntegration';
 import { useAuth } from '@/contexts/AuthContext';
 import { pageTitle } from '@/lib/brand';
 import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
@@ -82,6 +84,8 @@ export default function Settings() {
             <GscIntegration />
             <Ga4Integration />
             <BingIntegration />
+            <AppStoreIntegration number="04" />
+            <GooglePlayIntegration number="05" />
             <ApiLimits />
           </>
         )}

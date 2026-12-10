@@ -4,6 +4,7 @@ import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import AgentAccess from '@/components/settings/AgentAccess';
 import CalBookingLink from '@/components/settings/CalBookingLink';
+import AppStoreLink from '@/components/settings/AppStoreLink';
 import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
 import { SITE_KINDS } from '@/lib/site-kinds';
 import { invalidateSites } from '@/hooks/useSites';
@@ -222,6 +223,7 @@ export default function SiteSettings() {
         <ProductDetails site={site} onSaved={(next) => setSite(next)} />
 
         {kind === 'cal_link' && <CalBookingLink siteId={siteId} number={num('Booking link')} />}
+        {(kind === 'ios_app' || kind === 'android_app') && <AppStoreLink siteId={siteId} kind={kind} number={num('Store')} />}
 
         {isWebsite && (<>
         <SettingsSection

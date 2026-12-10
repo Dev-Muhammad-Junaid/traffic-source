@@ -71,8 +71,9 @@ export default function AgentAccess({ siteId, number = '05' }) {
       title="Agent access"
       description={
         <p>
-          Read-only tokens for AI agents, such as a Claude Managed Agent. A token reads this product&apos;s traffic, Search
-          Console, Bing and GA4 data from <code>/api/agent/*</code>. It cannot change anything or see other products.
+          Read-only tokens for AI agents, such as a Claude Managed Agent. A token reads this product&apos;s data (traffic,
+          search, bookings or store numbers, whichever apply) from <code>/api/agent/*</code>. It cannot change anything or
+          see other products.
         </p>
       }
     >
