@@ -207,3 +207,23 @@ export async function runGa4Report(accessToken, propertyId, { startDate, endDate
   }
   return rows;
 }
+
+/**
+ * What a GA4 property name should contain to be the likely match for a
+ * product: the extension id for a Chrome extension (Chrome Web Store
+ * properties are named after it), the Cal.com username or page path for a
+ * booking link, and the first label of the domain for a website.
+ */
+export function ga4MatchToken(site) {
+  const raw = String(site?.domain || '').trim().toLowerCase();
+  if (site?.kind === 'chrome_extension') {
+    const id = raw.match(/[a-p]{32}/);
+    if (id) return id[0];
+  }
+  if (site?.kind === 'cal_link') {
+    const path = raw.replace(/^https?:\/\//, '').split('/').slice(1).filter(Boolean);
+    if (path[0]) return path[0];
+  }
+  const host = raw.replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '');
+  return host.split('.')[0] || null;
+}
