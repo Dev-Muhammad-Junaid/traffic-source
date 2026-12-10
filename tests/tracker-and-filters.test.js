@@ -183,7 +183,7 @@ describe('agent API filters and date ranges', () => {
     const { req, res } = mockReqRes({ headers: { authorization: `Bearer ${token}` } });
     await agentIndex(req, res);
     expect(res.body.filters.session).toContain('channel_group');
-    expect(res.body.limits.map((l) => l.provider)).toEqual(['gsc', 'ga4', 'bing', 'google_oauth']);
+    expect(res.body.limits.map((l) => l.provider)).toEqual(['gsc', 'ga4', 'bing', 'google_oauth', 'app_store', 'itunes', 'google_play']);
   });
 });
 

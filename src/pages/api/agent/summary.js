@@ -10,6 +10,7 @@ import {
   ga4Summary,
 } from '@/lib/agent-data';
 import { agentBookings } from '@/lib/cal-report';
+import { agentApp } from '@/lib/app-report';
 
 /** GET /api/agent/summary?days=7&limit=10 */
 export default withAgentToken(async function handler(req, res) {
@@ -26,6 +27,7 @@ export default withAgentToken(async function handler(req, res) {
   const bing = await bingSearchSummary(db, site.id, { days, limit: searchLimit, now });
   const ga4 = await ga4Summary(db, site.id, { days, limit: searchLimit, now });
   const bookings = await agentBookings(db, site, { days, limit: searchLimit, now });
+  const app = await agentApp(db, site, { days, limit: searchLimit, now });
 
   return res.status(200).json({
     site,
@@ -37,5 +39,6 @@ export default withAgentToken(async function handler(req, res) {
     search: { google, bing },
     ga4,
     ...(bookings ? { bookings } : {}),
+    ...(app ? { app } : {}),
   });
 });

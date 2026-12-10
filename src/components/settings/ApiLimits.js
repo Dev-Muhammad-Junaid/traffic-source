@@ -19,7 +19,7 @@ export default function ApiLimits() {
   if (!providers) return null;
   return (
     <SettingsSection
-      number="04 / Limits"
+      number="06 / Limits"
       title="API limits"
       description={<>Calls made today (UTC) against a safe daily budget. When a platform says to slow down, syncs pause until the time shown and the next scheduled run carries on.</>}
     >

@@ -24,6 +24,7 @@ const WEB = ['website'];
 const TABS = [
   { key: 'overview', label: 'Overview', href: '' },
   { key: 'bookings', label: 'Bookings', href: '/bookings', kinds: ['cal_link'] },
+  { key: 'store', label: 'Store', href: '/store', kinds: ['ios_app', 'android_app'] },
   { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true, kinds: WEB },
   { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true, kinds: WEB },
   { key: 'gsc', label: 'Search Console', href: '/gsc', kinds: WEB },
