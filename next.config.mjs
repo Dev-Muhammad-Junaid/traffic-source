@@ -3,6 +3,10 @@ const nextConfig = {
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   reactStrictMode: true,
   serverExternalPackages: ['better-sqlite3', 'ua-parser-js'],
+  async rewrites() {
+    // Booking short links: /go/<slug> records the click, then redirects to Cal.com.
+    return [{ source: '/go/:slug', destination: '/api/go/:slug' }];
+  },
   async headers() {
     return [
       {

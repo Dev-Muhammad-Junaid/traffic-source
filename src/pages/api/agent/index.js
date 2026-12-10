@@ -10,6 +10,7 @@ export default withAgentToken(async function handler(req, res) {
   const gsc = await db.prepare('SELECT status, last_sync_at FROM gsc_site_links WHERE site_id = ?').get(site.id);
   const bing = await db.prepare('SELECT status, last_sync_at FROM bing_site_links WHERE site_id = ?').get(site.id);
   const ga4 = await db.prepare('SELECT status, last_sync_at, property_name FROM ga4_site_links WHERE site_id = ?').get(site.id);
+  const cal = site.kind === 'cal_link' ? await db.prepare('SELECT slug, last_event_at FROM cal_links WHERE site_id = ?').get(site.id) : null;
   return res.status(200).json({
     site,
     sources: {
@@ -17,10 +18,12 @@ export default withAgentToken(async function handler(req, res) {
       google_search_console: gsc ? { linked: true, ...gsc } : { linked: false },
       bing_webmaster: bing ? { linked: true, ...bing } : { linked: false },
       google_analytics_4: ga4 ? { linked: true, ...ga4 } : { linked: false },
+      ...(site.kind === 'cal_link' ? { cal_com: cal ? { linked: true, short_link: `/go/${cal.slug}`, last_event_at: cal.last_event_at } : { linked: false } } : {}),
     },
     endpoints: {
       '/api/agent/summary': `Traffic, pages, channels, AI assistants, sources, events, conversions, and compact Search Console, Bing and GA4 summaries. Params: days (1-${MAX_DAYS}, default 7) or from/to, limit (1-${MAX_LIMIT}, default 10), exclude_internal (0/1), and any session filter.`,
       '/api/agent/search': `Search Console and Bing detail: queries, pages, opportunities, winners, losers, countries, devices, crawl. Params: days (default 28), limit.`,
+      ...(site.kind === 'cal_link' ? { '/api/agent/bookings': 'Cal.com bookings: short-link clicks, bookings, cancellations, click-to-booking rate, bookings by channel, recent bookings. Params: days (default 28), limit.' } : {}),
       '/api/agent/ga4': `Google Analytics 4: totals vs previous period, channels, sources, AI-assistant sessions, top and landing pages, daily series. Params: days (default 28), limit.`,
     },
     filters: {

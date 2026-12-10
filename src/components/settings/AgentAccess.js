@@ -10,7 +10,7 @@ function fmt(ts) {
  * Site settings card: create, list and revoke read-only agent tokens.
  * The plain token is only in component state right after creation.
  */
-export default function AgentAccess({ siteId }) {
+export default function AgentAccess({ siteId, number = '05' }) {
   const [tokens, setTokens] = useState([]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +67,7 @@ export default function AgentAccess({ siteId }) {
 
   return (
     <SettingsSection
-      number="05 / Agents"
+      number={`${number} / Agents`}
       title="Agent access"
       description={
         <p>
