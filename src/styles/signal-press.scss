@@ -1386,3 +1386,17 @@ html[data-theme='dark'] {
 .sp-status-wait::before {
     background: var(--swatch-overclock);
 }
+
+// Numbered setup steps inside a settings section (Cal.com webhook, app stores).
+.sp-steps {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.5;
+    .sp-copyline {
+        margin-top: 6px;
+    }
+}

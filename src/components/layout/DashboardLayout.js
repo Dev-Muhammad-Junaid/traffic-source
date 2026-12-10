@@ -19,15 +19,23 @@ export const PERIODS = [
 ];
 
 // Product tabs, in the order they appear under the header.
+// `kinds` limits a tab to those product kinds; no `kinds` means every kind.
+const WEB = ['website'];
 const TABS = [
   { key: 'overview', label: 'Overview', href: '' },
-  { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true },
-  { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true },
-  { key: 'gsc', label: 'Search Console', href: '/gsc' },
-  { key: 'ga4', label: 'Google Analytics', href: '/ga4' },
-  { key: 'bing', label: 'Bing', href: '/bing' },
+  { key: 'bookings', label: 'Bookings', href: '/bookings', kinds: ['cal_link'] },
+  { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true, kinds: WEB },
+  { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true, kinds: WEB },
+  { key: 'gsc', label: 'Search Console', href: '/gsc', kinds: WEB },
+  { key: 'ga4', label: 'Google Analytics', href: '/ga4', kinds: WEB },
+  { key: 'bing', label: 'Bing', href: '/bing', kinds: WEB },
   { key: 'settings', label: 'Settings', href: '/settings', noDates: true },
 ];
+
+export function tabsForKind(kind) {
+  const k = kind || 'website';
+  return TABS.filter((t) => !t.kinds || t.kinds.includes(k));
+}
 
 function activeTab(pathname) {
   const rest = pathname.replace(/^\/analytics\/\[siteId\]/, '');
@@ -253,7 +261,7 @@ function ProductHead({ siteId, name, domain, kind, tab }) {
         <span className="sp-dot is-right" style={{ top: 30 }} />
       </div>
       <nav className="sp-tabbar" aria-label="Product pages">
-        {TABS.map((t) => (
+        {tabsForKind(kind).map((t) => (
           <Link
             key={t.key}
             className="sp-tab"

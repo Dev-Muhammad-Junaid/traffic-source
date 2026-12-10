@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import AgentAccess from '@/components/settings/AgentAccess';
+import CalBookingLink from '@/components/settings/CalBookingLink';
 import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
 import { SITE_KINDS } from '@/lib/site-kinds';
 import { invalidateSites } from '@/hooks/useSites';
@@ -202,6 +203,16 @@ export default function SiteSettings() {
     );
   }
 
+  // Section numbers follow what this kind of product shows.
+  const kind = site.kind || 'website';
+  const isWebsite = kind === 'website';
+  let sectionNo = 1;
+  const num = (label) => {
+    sectionNo += 1;
+    const n = String(sectionNo).padStart(2, '0');
+    return label ? `${n} / ${label}` : n;
+  };
+
   return (
     <>
       <Head>
@@ -210,8 +221,11 @@ export default function SiteSettings() {
       <DashboardLayout siteId={siteId} siteName={site.name} siteDomain={site.domain} flush>
         <ProductDetails site={site} onSaved={(next) => setSite(next)} />
 
+        {kind === 'cal_link' && <CalBookingLink siteId={siteId} number={num('Booking link')} />}
+
+        {isWebsite && (<>
         <SettingsSection
-          number="02 / Tracking"
+          number={num('Tracking')}
           title="Tracking code"
           description="Add the snippet before the closing </head> tag. For Stripe, pass the two tracking cookies as checkout metadata; payments then sync on their own, no webhook needed."
         >
@@ -232,7 +246,7 @@ export default function SiteSettings() {
         </SettingsSection>
 
         <SettingsSection
-          number="03 / Revenue"
+          number={num('Revenue')}
           title="Stripe"
           description="Your Stripe secret key, from Developers → API keys. It is stored encrypted and only used to read payments."
         >
@@ -248,9 +262,10 @@ export default function SiteSettings() {
             </button>
           </form>
         </SettingsSection>
+        </>)}
 
         <SettingsSection
-          number="04 / Sharing"
+          number={num('Sharing')}
           title="Public dashboard"
           description="A read-only page anyone with the link can open, without signing in. Revenue and conversions stay private."
         >
@@ -294,10 +309,10 @@ export default function SiteSettings() {
           )}
         </SettingsSection>
 
-        <AgentAccess siteId={siteId} />
+        <AgentAccess siteId={siteId} number={num(null)} />
 
         <SettingsSection
-          number="06 / Danger"
+          number={num('Danger')}
           title="Delete product"
           tone="danger"
           description="Removes the product and every visit, event, sync and token that belongs to it. This cannot be undone."
