@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Head from 'next/head';
+import BrandMark from '@/components/ui/BrandMark';
 import { APP_NAME, pageTitle } from '@/lib/brand';
 import Link from 'next/link';
 
@@ -39,7 +40,7 @@ export default function Login() {
       </Head>
       <div className="auth-page">
         <div className="auth-card">
-          <div className="auth-logo sp-kicker"><i aria-hidden="true" />Sign in</div>
+          <div className="auth-logo sp-kicker"><BrandMark size={22} />Sign in</div>
           <h1>{APP_NAME}</h1>
           <p className="auth-subtitle">Sign in to your analytics dashboard</p>
           <form onSubmit={handleSubmit}>

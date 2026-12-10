@@ -7,6 +7,7 @@ import { useDateRange } from '@/contexts/DateRangeContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSites } from '@/hooks/useSites';
 import { APP_NAME } from '@/lib/brand';
+import BrandMark from '@/components/ui/BrandMark';
 import { SITE_KINDS } from '@/lib/site-kinds';
 
 export const PERIODS = [
@@ -116,7 +117,7 @@ function Nav({ siteId, sites }) {
     <nav className="sp-nav" aria-label="Main">
       <div className="sp-nav-left">
         <Link className="sp-nav-brand" href="/sites">
-          <i aria-hidden="true" />
+          <BrandMark size={18} />
           {APP_NAME}
         </Link>
         <Link className="sp-nav-link" href="/sites" aria-current={path === '/sites' ? 'page' : undefined}>
