@@ -1,5 +1,7 @@
 import crypto from 'crypto';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { getDb } from '@/lib/db';
+import { lookupCalLink } from '@/lib/cal-link-cache';
 import { networkFromRequest, clientIp } from '@/lib/request-network';
 import { bookingRedirectUrl, isLinkPreview } from '@/lib/cal';
 const UAParser = require('ua-parser-js');
@@ -27,6 +29,21 @@ function referrerDomainOf(referrer) {
 }
 
 const id = () => crypto.randomUUID();
+
+// On Workers the click is saved after the redirect has gone out (waitUntil),
+// so the visitor never waits on database writes. Elsewhere it is awaited.
+function afterResponse(task) {
+  try {
+    const { ctx } = getCloudflareContext();
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(task());
+      return null;
+    }
+  } catch {
+    // Not on the Cloudflare runtime.
+  }
+  return task();
+}
 const q = (v) => (typeof v === 'string' && v ? v.slice(0, 200) : null);
 
 /** Record a click on a booking short link as a session, then redirect to Cal.com. */
@@ -37,13 +54,19 @@ export default async function handler(req, res) {
   }
 
   const slug = String(req.query.slug || '').toLowerCase();
-  const db = await getDb();
-  const link = await db
-    .prepare('SELECT l.site_id, l.slug, l.target_url FROM cal_links l JOIN sites s ON s.id = l.site_id WHERE l.slug = ?')
-    .get(slug);
 
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer-when-downgrade');
+
+  let link;
+  let source;
+  try {
+    ({ link, source } = await lookupCalLink(getDb, slug));
+  } catch (err) {
+    console.error('[go] lookup failed with no fallback:', err?.message || err);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(503).end('Booking is briefly unavailable. Please try again in a moment.');
+  }
 
   if (!link) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -51,8 +74,9 @@ export default async function handler(req, res) {
   }
 
   const userAgent = req.headers['user-agent'] || '';
-  if (req.method === 'HEAD' || isLinkPreview(userAgent)) {
-    res.setHeader('Location', link.target_url);
+  // A fallback link has no product to record the click against.
+  if (req.method === 'HEAD' || isLinkPreview(userAgent) || source === 'fallback') {
+    res.setHeader('Location', source === 'fallback' ? bookingRedirectUrl(link.target_url, { query: req.query }) : link.target_url);
     return res.status(302).end();
   }
 
@@ -60,7 +84,8 @@ export default async function handler(req, res) {
   if (!visitorId || !/^[0-9a-f-]{36}$/.test(visitorId)) visitorId = id();
   const sessionId = id();
 
-  try {
+  const record = async () => {
+    const db = await getDb();
     const ua = new UAParser(userAgent);
     const browser = ua.getBrowser();
     const os = ua.getOS();
@@ -125,10 +150,12 @@ export default async function handler(req, res) {
            visitors = visitors + excluded.visitors`
       )
       .run(link.site_id, today, returning ? 0 : 1);
-  } catch (err) {
-    // Never strand a visitor on our domain because a write failed.
-    console.error('[go] could not record click:', err?.message || err);
-  }
+  };
+
+  // Never strand a visitor on our domain because a write failed.
+  await afterResponse(() =>
+    record().catch((err) => console.error('[go] could not record click:', err?.message || err))
+  );
 
   const secure = (req.headers['x-forwarded-proto'] || 'https') === 'https' ? '; Secure' : '';
   res.setHeader('Set-Cookie', `${VISITOR_COOKIE}=${visitorId}; Max-Age=${ONE_YEAR}; Path=/go; HttpOnly; SameSite=Lax${secure}`);
