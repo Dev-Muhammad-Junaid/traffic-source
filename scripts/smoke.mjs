@@ -64,7 +64,8 @@ await check('dashboard data needs a login', async () => {
   const res = await get('/api/analytics/1/overview?period=7d');
   expect(res.status === 401, `HTTP ${res.status}`);
 });
-for (const cron of ['gsc-sync', 'bing-sync', 'ga4-sync']) {
+// Every route cron-routes.js schedules. A route whose module fails to load answers 500, not 401.
+for (const cron of ['gsc-sync', 'stripe-sync', 'bing-sync', 'ga4-sync', 'apps-sync']) {
   await check(`cron ${cron} needs the secret`, async () => {
     const res = await fetch(`${base}/api/cron/${cron}`, { method: 'POST' });
     expect(res.status === 401, `HTTP ${res.status}`);
