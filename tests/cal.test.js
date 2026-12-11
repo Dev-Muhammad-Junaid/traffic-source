@@ -292,18 +292,41 @@ describe('booking short link and webhook', () => {
 
     const today = new Date().toISOString().slice(0, 10);
     const report = await calReport(client, siteId, { from: today, to: today });
-    expect(report.totals).toMatchObject({ clicks: 1, bookings: 1, credited: 1, standing: 1, cancelled: 0 });
+    expect(report.totals).toMatchObject({ clicks: 1, bookings: 1, credited: 1, fromLink: 1, fromSites: 0, bookingRate: 1, standing: 1, cancelled: 0 });
+    expect(report.recent.every((b) => b.via === null)).toBe(true);
     expect(report.channels.find((c) => c.channel === 'Email')).toMatchObject({ clicks: 1, bookings: 1 });
   });
 
-  it('does not credit a booking to another product’s session', async () => {
+  it('credits a booking to a visit on another of the owner’s sites', async () => {
+    const web = await client.prepare("INSERT INTO sites (user_id, domain, name) VALUES (?, 'widgetsflow.com', 'Widgetsflow')").run(authUser.userId);
+    const webId = Number(web.lastInsertRowid);
+    await client
+      .prepare("INSERT INTO sessions (id, site_id, visitor_id, entry_page, referrer_domain) VALUES ('web-visit', ?, 'v', '/blog/x', 'www.google.com')")
+      .run(webId);
+    const body = webhook('BOOKING_CREATED', { uid: 'b9', metadata: { ts_session: 'web-visit', ts_visitor: 'v' } });
+    const { req, res } = streamReq({ siteId, body, signature: sign(body, secret) });
+    await hookHandler(req, res);
+    expect(res.body).toMatchObject({ stored: true, credited: true });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const report = await calReport(client, siteId, { from: today, to: today });
+    expect(report.totals).toMatchObject({ clicks: 0, credited: 1, fromLink: 0, fromSites: 1, bookingRate: null });
+    expect(report.channels).toEqual([{ channel: 'Organic search', clicks: 0, bookings: 1 }]);
+    expect(report.recent[0].via).toEqual({ site: 'Widgetsflow', entryPage: '/blog/x' });
+  });
+
+  it('does not credit a booking to someone else’s session', async () => {
+    const stranger = await seedUserAndSite(client, { domain: 'stranger.com' });
     await client
       .prepare("INSERT INTO sessions (id, site_id, visitor_id, entry_page) VALUES ('foreign', ?, 'v', '/')")
-      .run(otherSiteId);
+      .run(stranger.siteId);
     const body = webhook('BOOKING_CREATED', { uid: 'b9', metadata: { ts_session: 'foreign' } });
     const { req, res } = streamReq({ siteId, body, signature: sign(body, secret) });
     await hookHandler(req, res);
     expect(res.body).toMatchObject({ stored: true, credited: false });
+    const today = new Date().toISOString().slice(0, 10);
+    const report = await calReport(client, siteId, { from: today, to: today });
+    expect(report.channels).toEqual([{ channel: 'Not tracked', clicks: 0, bookings: 1 }]);
   });
 
   it('will not let one product overwrite another product’s booking', async () => {
