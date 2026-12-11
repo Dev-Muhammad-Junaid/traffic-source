@@ -84,7 +84,9 @@ export default function CalBookingLink({ siteId, number = '02 / Booking link' })
       description={
         <>
           Share a short link instead of your Cal.com URL. Each click is counted here with its channel, country and device, then
-          goes straight on to Cal.com. Cal.com reports each booking back, so you see which channel brought it.
+          goes straight on to Cal.com. Cal.com reports each booking back, so you see which channel brought it. Booking buttons on
+          your own tracked sites can skip the short link: add the tracker’s ids to the Cal.com URL on click, as metadata[ts_session]
+          and metadata[ts_visitor].
         </>
       }
     >
@@ -134,7 +136,7 @@ export default function CalBookingLink({ siteId, number = '02 / Booking link' })
         {status}
         <span className="sp-muted" style={{ fontSize: 13 }}>
           {link.lastEventAt ? `Last message ${when(link.lastEventAt)}. ` : ''}
-          {data.bookings.total} booking{data.bookings.total === 1 ? '' : 's'}, {data.bookings.credited} from a link click
+          {data.bookings.total} booking{data.bookings.total === 1 ? '' : 's'}, {data.bookings.credited} traced to a visit
         </span>
       </div>
       {link.lastError && <Notice kind="error">{link.lastError}</Notice>}

@@ -8,6 +8,10 @@
  * parameters on the booking and sends them back in its webhook, so each
  * booking can be credited to the click, and through it to a channel.
  *
+ * A site of the same owner can do the same without the short link: its own
+ * booking buttons add the tracker's ids (window.__ts) to the Cal.com URL when
+ * clicked, and the booking is credited to that visit and how it arrived.
+ *
  * Webhooks are signed: X-Cal-Signature-256 is the hex HMAC-SHA256 of the raw
  * body with the secret set on the webhook in Cal.com.
  */
@@ -138,17 +142,24 @@ export function parseCalWebhook(body) {
 }
 
 /**
- * Store one booking event. A booking is credited to the short-link session it
- * carries (only if that session belongs to this product), and a rescheduled
- * booking inherits the credit of the booking it replaces.
+ * Store one booking event. A booking is credited to the session it carries:
+ * a short-link click on this product, or a visit to another product with the
+ * same owner (never someone else's). A rescheduled booking inherits the credit
+ * of the booking it replaces.
  */
 export async function recordCalBooking(db, siteId, event) {
   let credit = { sessionId: null, visitorId: null, utmSource: null, utmMedium: null, utmCampaign: null, referrerDomain: null };
 
   if (event.sessionId) {
     const s = await db
-      .prepare('SELECT id, visitor_id, utm_source, utm_medium, utm_campaign, referrer_domain FROM sessions WHERE id = ? AND site_id = ?')
-      .get(event.sessionId, siteId);
+      .prepare(
+        `SELECT s.id, s.visitor_id, s.utm_source, s.utm_medium, s.utm_campaign, s.referrer_domain
+         FROM sessions s
+         JOIN sites src ON src.id = s.site_id
+         JOIN sites own ON own.id = ? AND own.user_id = src.user_id
+         WHERE s.id = ?`
+      )
+      .get(siteId, event.sessionId);
     if (s) {
       credit = {
         sessionId: s.id,

@@ -18,12 +18,15 @@ export async function calReport(db, siteId, range, { limit = 50 } = {}) {
 
   const bookings = await db
     .prepare(
-      `SELECT uid, event_type, title, status, start_time, end_time, attendee_domain,
-              rescheduled_from, session_id, utm_source, utm_medium, utm_campaign,
-              referrer_domain, created_at
-       FROM cal_bookings
-       WHERE site_id = ? AND created_at BETWEEN ? AND ?
-       ORDER BY created_at DESC`
+      `SELECT b.uid, b.event_type, b.title, b.status, b.start_time, b.end_time, b.attendee_domain,
+              b.rescheduled_from, b.session_id, b.utm_source, b.utm_medium, b.utm_campaign,
+              b.referrer_domain, b.created_at,
+              s.site_id AS via_site_id, src.name AS via_site_name, s.entry_page AS via_entry_page
+       FROM cal_bookings b
+       LEFT JOIN sessions s ON s.id = b.session_id
+       LEFT JOIN sites src ON src.id = s.site_id
+       WHERE b.site_id = ? AND b.created_at BETWEEN ? AND ?
+       ORDER BY b.created_at DESC`
     )
     .all(siteId, range.from, end);
 
@@ -40,10 +43,14 @@ export async function calReport(db, siteId, range, { limit = 50 } = {}) {
   }
 
   const newBookings = bookings.filter((b) => !b.rescheduled_from);
+  // credited: traced to any visit. fromLink: to a short-link click, the only
+  // ones the click-to-booking rate can compare with clicks.
   let credited = 0;
+  let fromLink = 0;
   for (const b of newBookings) {
     if (b.session_id) credited += 1;
-    bump(b.session_id ? classifyChannel(b) : 'Not from the short link', 'bookings');
+    if (b.session_id && b.via_site_id === siteId) fromLink += 1;
+    bump(b.session_id ? classifyChannel(b) : 'Not tracked', 'bookings');
   }
 
   const standing = newBookings.filter((b) => b.status === 'booked' || b.status === 'pending' || b.status === 'rescheduled').length;
@@ -56,7 +63,9 @@ export async function calReport(db, siteId, range, { limit = 50 } = {}) {
       standing,
       cancelled,
       credited,
-      bookingRate: totalClicks ? credited / totalClicks : null,
+      fromLink,
+      fromSites: credited - fromLink,
+      bookingRate: totalClicks ? fromLink / totalClicks : null,
     },
     channels: [...byChannel.values()].sort((a, b) => b.bookings - a.bookings || b.clicks - a.clicks),
     recent: bookings.slice(0, limit).map((b) => ({
@@ -69,6 +78,8 @@ export async function calReport(db, siteId, range, { limit = 50 } = {}) {
       channel: b.session_id ? classifyChannel(b) : null,
       utmSource: b.utm_source,
       utmCampaign: b.utm_campaign,
+      // Which of the owner's products the booking came through, if not the short link.
+      via: b.session_id && b.via_site_id != null && b.via_site_id !== siteId ? { site: b.via_site_name, entryPage: b.via_entry_page } : null,
       rescheduled: Boolean(b.rescheduled_from),
       createdAt: b.created_at,
     })),
@@ -93,7 +104,9 @@ export async function agentBookings(db, site, { days = 28, limit = 10, now } = {
       bookings: report.totals.bookings,
       still_on: report.totals.standing,
       cancelled: report.totals.cancelled,
-      from_link_click: report.totals.credited,
+      traced_to_a_visit: report.totals.credited,
+      from_link_click: report.totals.fromLink,
+      from_your_sites: report.totals.fromSites,
       click_to_booking_rate: report.totals.bookingRate,
     },
     channels: report.channels,

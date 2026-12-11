@@ -81,7 +81,7 @@ function Report({ data, siteId }) {
           { label: 'Bookings', value: t.bookings },
           { label: 'Still on', value: t.standing },
           { label: 'Cancelled', value: t.cancelled, lowerIsBetter: true },
-          { label: 'From a link click', value: t.credited },
+          { label: 'Traced to a visit', value: t.credited },
           { label: 'Click to booking', value: t.bookingRate == null ? 0 : Math.round(t.bookingRate * 1000) / 10, format: 'percent' },
         ]}
       />
@@ -142,7 +142,11 @@ function Report({ data, siteId }) {
                       <td><span className={`sp-meta ${s.cls}`}>{s.label}</span></td>
                       <td>
                         {b.channel || <span className="sp-muted">Direct to Cal.com</span>}
-                        {b.utmCampaign ? <div className="sp-muted" style={{ fontSize: 12 }}>{b.utmCampaign}</div> : null}
+                        {b.via ? (
+                          <div className="sp-muted" style={{ fontSize: 12 }}>via {b.via.site}{b.via.entryPage ? ` · ${b.via.entryPage}` : ''}</div>
+                        ) : b.utmCampaign ? (
+                          <div className="sp-muted" style={{ fontSize: 12 }}>{b.utmCampaign}</div>
+                        ) : null}
                       </td>
                     </tr>
                   );
