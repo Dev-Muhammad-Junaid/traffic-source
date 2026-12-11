@@ -10,10 +10,11 @@
  * by the next one. The first run backfills BACKFILL_DAYS. Conversions are
  * de-duplicated by payment intent and checkout session id.
  *
- * Stripe is called through fetchWithLimits('stripe'), so it shares the
- * daily budget, retries and cooldown of every other platform.
+ * Stripe's REST API is called directly through fetchWithLimits('stripe'),
+ * so it shares the daily budget, retries and cooldown of every other
+ * platform. (The Stripe SDK isn't bundled into the Cloudflare Worker, and
+ * two read-only list calls don't need it.)
  */
-import Stripe from 'stripe';
 import { getDb } from './db';
 import { openStripeKey, upgradePlainStripeKeys } from './stripe-key';
 import { fetchWithLimits, getProviderState, isRateLimitError } from './rate-limit';
@@ -46,12 +47,36 @@ export function syncWindowStart(lastSync, nowSeconds) {
   return Math.max(floor, lastSync - OVERLAP_SECONDS);
 }
 
+/** Flatten { created: { gte: 1 } } into Stripe's created[gte]=1 form. */
+export function stripeQuery(params, prefix = '') {
+  const out = [];
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v === undefined || v === null) continue;
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (typeof v === 'object') out.push(stripeQuery(v, key));
+    else out.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(v))}`);
+  }
+  return out.filter(Boolean).join('&');
+}
+
+/** A minimal read-only Stripe client: GET a list endpoint. */
 export function stripeClient(secretKey) {
-  return new Stripe(secretKey, {
-    // Fetch works on Workers and Node alike; fetchWithLimits does the retries.
-    httpClient: Stripe.createFetchHttpClient((url, init) => fetchWithLimits('stripe', url, init)),
-    maxNetworkRetries: 0,
-  });
+  const list = (path) => async (params) => {
+    const res = await fetchWithLimits('stripe', `https://api.stripe.com/v1/${path}?${stripeQuery(params)}`, {
+      headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': '2024-06-20' },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(`Stripe ${path}: ${body?.error?.message || `HTTP ${res.status}`}`);
+      err.status = res.status;
+      throw err;
+    }
+    return body;
+  };
+  return {
+    checkout: { sessions: { list: list('checkout/sessions') } },
+    refunds: { list: list('refunds') },
+  };
 }
 
 async function listAll(listFn, params) {

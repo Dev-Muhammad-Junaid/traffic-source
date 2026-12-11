@@ -96,23 +96,14 @@ describe('Stripe key at rest', () => {
   it('the Stripe sync uses the decrypted key', async () => {
     await put({ stripe_secret_key: LIVE });
     const seen = [];
-    vi.resetModules();
-    vi.doMock('stripe', () => ({
-      default: class {
-        static createFetchHttpClient() {
-          return {};
-        }
-        constructor(key) {
-          seen.push(key);
-          this.checkout = { sessions: { list: async () => ({ data: [] }) } };
-          this.refunds = { list: async () => ({ data: [] }) };
-        }
-      },
-    }));
-    vi.doMock('@/lib/db', () => ({ getDb: async () => client }));
+    vi.stubGlobal('fetch', async (url, init = {}) => {
+      seen.push(new Headers(init.headers || {}).get('authorization'));
+      return new Response(JSON.stringify({ object: 'list', data: [], has_more: false }), { status: 200 });
+    });
     const { syncStripePayments } = await import('@/lib/stripe-sync');
     await syncStripePayments();
-    expect(seen).toEqual([LIVE]);
-    vi.doUnmock('stripe');
+    vi.unstubAllGlobals();
+    expect(seen.length).toBe(2);
+    expect(new Set(seen)).toEqual(new Set([`Bearer ${LIVE}`]));
   });
 });

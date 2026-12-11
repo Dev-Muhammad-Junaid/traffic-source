@@ -36,7 +36,6 @@
     "react-leaflet": "^5.0.0",
     "recharts": "^3.7.0",
     "sass": "^1.97.3",
-    "stripe": "^20.4.0",
     "ua-parser-js": "^2.0.9"
   },
   "devDependencies": {

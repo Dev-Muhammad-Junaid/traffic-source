@@ -124,3 +124,12 @@ describe('cron routes', () => {
     expect(out).toEqual([{ path: '/api/cron/gsc-sync', error: 'boom' }, { path: '/api/cron/stripe-sync', status: 200 }]);
   });
 });
+
+describe('Stripe query strings', () => {
+  it('flattens nested params the way Stripe expects', async () => {
+    const { stripeQuery } = await import('@/lib/stripe-sync');
+    expect(decodeURIComponent(stripeQuery({ status: 'complete', created: { gte: 5 }, limit: 100, starting_after: undefined }))).toBe(
+      'status=complete&created[gte]=5&limit=100'
+    );
+  });
+});
