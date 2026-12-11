@@ -32,6 +32,8 @@ export const PROVIDERS = {
   itunes: { label: 'App Store ratings', dailyCap: 300, cooldownMs: 15 * 60 * 1000 },
   // Play Console reports (Cloud Storage), reviews (200 GETs/hour) and vitals.
   google_play: { label: 'Google Play', dailyCap: 1000, cooldownMs: 60 * 60 * 1000 },
+  // Stripe: 100 read requests/second in live mode; a sync makes a few per product.
+  stripe: { label: 'Stripe', dailyCap: 2000, cooldownMs: 15 * 60 * 1000 },
 };
 
 export class RateLimitError extends Error {
