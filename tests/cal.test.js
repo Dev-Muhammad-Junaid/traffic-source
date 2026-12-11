@@ -5,14 +5,16 @@ import { createTestDb, seedUserAndSite, mockReqRes } from './helpers/db';
 
 let client;
 let authUser = null;
+let workerCtx;
 
 vi.mock('@/lib/db', () => ({ getDb: async () => client }));
 vi.mock('@/lib/auth', () => ({ getAuthUser: () => authUser }));
-vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: () => ({ cf: { country: 'DE', city: 'Berlin' } }) }));
+vi.mock('@opennextjs/cloudflare', () => ({ getCloudflareContext: () => ({ cf: { country: 'DE', city: 'Berlin' }, ctx: workerCtx }) }));
 
 const cal = await import('@/lib/cal');
 const { calReport } = await import('@/lib/cal-report');
 const { default: goHandler } = await import('@/pages/api/go/[slug]');
+const { resetCalLinkCache, parseCalLinkFallbacks } = await import('@/lib/cal-link-cache');
 const { default: hookHandler } = await import('@/pages/api/hooks/cal/[siteId]');
 const { default: calSettings } = await import('@/pages/api/sites/[id]/cal');
 
@@ -103,12 +105,23 @@ describe('Cal.com helpers', () => {
   });
 });
 
+describe('short link fallbacks setting', () => {
+  it('parses slug=url pairs and skips bad ones', () => {
+    const map = parseCalLinkFallbacks(' MJunaid=cal.com/mjunaid , broken, =https://cal.com/x, bad=notaurl');
+    expect([...map]).toEqual([['mjunaid', 'https://cal.com/mjunaid']]);
+    expect(parseCalLinkFallbacks(undefined).size).toBe(0);
+  });
+});
+
 describe('booking short link and webhook', () => {
   let siteId;
   let otherSiteId;
   let secret;
 
   beforeEach(async () => {
+    resetCalLinkCache();
+    workerCtx = undefined;
+    delete process.env.CAL_LINK_FALLBACKS;
     client = createTestDb();
     const seeded = await seedUserAndSite(client, { domain: 'cal.com/jd/30min', kind: 'cal_link' });
     siteId = seeded.siteId;
@@ -168,6 +181,59 @@ describe('booking short link and webhook', () => {
     const { req, res } = mockReqRes({ query: { slug: 'nope' }, headers: { 'user-agent': CHROME } });
     await goHandler(req, res);
     expect(res.statusCode).toBe(404);
+  });
+
+  describe('when the database fails', () => {
+    const brokenDb = { prepare() { throw new Error('D1 unavailable'); } };
+    const click = (query = { slug: 'jd-30min' }) => {
+      const pair = mockReqRes({ query, headers: { 'user-agent': CHROME } });
+      return goHandler(pair.req, pair.res).then(() => pair.res);
+    };
+
+    it('still redirects with the link it looked up last', async () => {
+      await click();
+      client = brokenDb;
+      const res = await click();
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toMatch(/^https:\/\/cal\.com\/jd\/30min\?/);
+    });
+
+    it('falls back to CAL_LINK_FALLBACKS, keeping the UTM tags', async () => {
+      client = brokenDb;
+      process.env.CAL_LINK_FALLBACKS = 'other=https://cal.com/x, jd-30min = cal.com/jd/30min';
+      const res = await click({ slug: 'jd-30min', utm_source: 'pricing' });
+      expect(res.statusCode).toBe(302);
+      expect(res.headers.location).toBe('https://cal.com/jd/30min?utm_source=pricing');
+    });
+
+    it('answers 503, not a crash, when nothing knows the link', async () => {
+      client = brokenDb;
+      const res = await click();
+      expect(res.statusCode).toBe(503);
+    });
+  });
+
+  it('on Workers, redirects first and saves the click in waitUntil', async () => {
+    const pending = [];
+    workerCtx = { waitUntil: (p) => pending.push(p) };
+    const { req, res } = mockReqRes({ query: { slug: 'jd-30min' }, headers: { 'user-agent': CHROME } });
+    await goHandler(req, res);
+    expect(res.statusCode).toBe(302);
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending);
+    const sessionId = new URL(res.headers.location).searchParams.get('metadata[ts_session]');
+    expect(await client.prepare('SELECT id FROM sessions WHERE id = ?').get(sessionId)).toBeTruthy();
+  });
+
+  it('serves a repeat click from memory without a database read', async () => {
+    const first = mockReqRes({ query: { slug: 'jd-30min' }, headers: { 'user-agent': 'Slackbot 1.0' } });
+    await goHandler(first.req, first.res);
+    const spy = vi.spyOn(client, 'prepare');
+    const again = mockReqRes({ query: { slug: 'jd-30min' }, headers: { 'user-agent': 'Slackbot 1.0' } });
+    await goHandler(again.req, again.res);
+    expect(again.res.headers.location).toBe('https://cal.com/jd/30min');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('rejects a webhook with a bad signature and says so in settings', async () => {

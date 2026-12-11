@@ -21,7 +21,9 @@
 	"vars": {
 		"DATABASE_DRIVER": "d1",
 		"NEXT_PUBLIC_APP_URL": "https://analytics.example.com",
-		"ALLOW_REGISTRATION": "false"
+		"ALLOW_REGISTRATION": "false",
+		// Where /go/<slug> sends visitors if the database can't be read: "slug=https://cal.com/you,…"
+		"CAL_LINK_FALLBACKS": ""
 	},
 	"d1_databases": [
 		{

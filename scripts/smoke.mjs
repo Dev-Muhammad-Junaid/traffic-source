@@ -5,6 +5,7 @@
  *   node scripts/smoke.mjs https://analytics.example.com
  *   AGENT_TOKEN=tsa_… node scripts/smoke.mjs https://analytics.example.com
  *   AGENT_TOKEN=tsa_… SITE_ID=1 node scripts/smoke.mjs http://localhost:8787 --write
+ *   GO_SLUG=mjunaid node scripts/smoke.mjs https://analytics.example.com
  *
  * Read-only by default: headers, auth and the agent API. --write also sends
  * pageviews and an event through /api/collect (session ids start with
@@ -64,6 +65,20 @@ await check('dashboard data needs a login', async () => {
   const res = await get('/api/analytics/1/overview?period=7d');
   expect(res.status === 401, `HTTP ${res.status}`);
 });
+// The booking short link sits behind "Book a call" buttons: a broken route loses bookings.
+await check('booking short link route answers', async () => {
+  const res = await fetch(`${base}/go/smoke-no-such-link`, { method: 'HEAD', redirect: 'manual' });
+  expect(res.status === 404, `HTTP ${res.status}`);
+});
+if (process.env.GO_SLUG) {
+  await check(`/go/${process.env.GO_SLUG} redirects to the booking page`, async () => {
+    // HEAD is redirected without being counted as a click.
+    const res = await fetch(`${base}/go/${process.env.GO_SLUG}`, { method: 'HEAD', redirect: 'manual' });
+    const to = res.headers.get('location') || '';
+    expect(res.status === 302 && /^https:\/\//.test(to), `HTTP ${res.status} → ${to || 'nowhere'}`);
+    return to;
+  });
+}
 // Every route cron-routes.js schedules. A route whose module fails to load answers 500, not 401.
 for (const cron of ['gsc-sync', 'stripe-sync', 'bing-sync', 'ga4-sync', 'apps-sync']) {
   await check(`cron ${cron} needs the secret`, async () => {
