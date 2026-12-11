@@ -10,9 +10,9 @@
 	],
 	"main": "worker-entry.js",
 	"triggers": {
-		// Must match CRON_ROUTES in worker-entry.js.
+		// Must match CRON_ROUTES in cron-routes.js.
 		"crons": [
-			"0 */6 * * *",   // Search Console
+			"0 */6 * * *",   // Search Console, then Stripe payments
 			"15 4 * * *",    // Bing Webmaster
 			"45 5 * * *",    // Google Analytics 4
 			"30 17 * * *"    // App Store and Google Play

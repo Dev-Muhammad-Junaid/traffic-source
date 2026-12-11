@@ -99,6 +99,9 @@ describe('Stripe key at rest', () => {
     vi.resetModules();
     vi.doMock('stripe', () => ({
       default: class {
+        static createFetchHttpClient() {
+          return {};
+        }
         constructor(key) {
           seen.push(key);
           this.checkout = { sessions: { list: async () => ({ data: [] }) } };
