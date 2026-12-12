@@ -154,8 +154,11 @@ describe('syncing app products', () => {
       if (u.includes('/customerReviews')) {
         return Response.json({ data: [{ id: 'r1', attributes: { rating: 5, title: 'Great', body: 'Works', reviewerNickname: 'kai', territory: 'USA', createdDate: '2026-12-07T10:00:00-08:00' } }] });
       }
-      if (u.startsWith('https://itunes.apple.com/lookup')) {
-        return Response.json({ results: [{ trackName: 'Evervalid', averageUserRating: 4.678, userRatingCount: 31 }] });
+      if (u.startsWith('https://apps.apple.com/us/app/id')) {
+        return new Response(
+          '<meta property="og:title" content="Evervalid App - App Store">' +
+            '<script type="application/ld+json">{"aggregateRating":{"@type":"AggregateRating","ratingValue":4.678,"reviewCount":31}}</script>'
+        );
       }
       if (u === 'https://oauth2.googleapis.com/token') {
         expect(String(init.body)).toContain('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer');
@@ -245,5 +248,34 @@ describe('syncing app products', () => {
     await client.batch(sync.buildReviewStatements(androidId, 'google_play', [{ id: 'g1', rating: 5, body: 'mine' }]));
     const row = await client.prepare("SELECT site_id, body FROM app_reviews WHERE review_id = 'g1'").get();
     expect(row).toEqual({ site_id: iosId, body: 'theirs' });
+  });
+});
+
+describe('App Store page', () => {
+  // As on the live Distract Mac app page (no ratings yet), 2026-12-12: a placeholder
+  // share image, and the icon in the JSON-LD.
+  const DISTRACT_MAC =
+    '<meta property="og:title" content="Distract: Feed Blocker App - App Store">' +
+    '<meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c8/7c/d1/c87cd1ea-5ca3-fe5c-68df-c46fbfb9cace/Placeholder.mill/1200x630wa.jpg">' +
+    '<script type="application/ld+json">{"@type":"SoftwareApplication","name":"Distract: Feed Blocker","description":"Blocks feeds.","image":"https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7d/ee/6e/7dee6e08-9121-e679-6c8b-77d37eb3279b/AppIcon-0-0-85-220-0-5-0-2x.png/1200x630bb.png"}</script>';
+
+  it('reads the name and a square icon, and no rating before there are any', () => {
+    expect(store.parseAppStorePage(DISTRACT_MAC)).toEqual({
+      name: 'Distract: Feed Blocker',
+      icon: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7d/ee/6e/7dee6e08-9121-e679-6c8b-77d37eb3279b/AppIcon-0-0-85-220-0-5-0-2x.png/512x512bb.png',
+      average: null,
+      count: null,
+    });
+  });
+
+  it('reads the rating from the page JSON-LD', () => {
+    const html = `${DISTRACT_MAC}<script type="application/ld+json">{"aggregateRating":{"@type":"AggregateRating","ratingValue":4.7,"reviewCount":19130313,"bestRating":"5"}}</script>`;
+    expect(store.parseAppStorePage(html)).toMatchObject({ average: 4.7, count: 19130313 });
+  });
+
+  it('keeps no icon when the share image is not the app icon', () => {
+    const html = '<meta property="og:title" content="X App - App Store"><meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/P/v4/Placeholder.mill/1200x630wa.jpg">';
+    expect(store.parseAppStorePage(html).icon).toBeNull();
+    expect(store.parseAppStorePage('<html>gone</html>')).toBeNull();
   });
 });
