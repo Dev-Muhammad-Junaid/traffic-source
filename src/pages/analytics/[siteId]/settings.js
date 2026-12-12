@@ -5,6 +5,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import AgentAccess from '@/components/settings/AgentAccess';
 import CalBookingLink from '@/components/settings/CalBookingLink';
 import AppStoreLink from '@/components/settings/AppStoreLink';
+import SetupChecklist from '@/components/ui/SetupChecklist';
 import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
 import { SITE_KINDS } from '@/lib/site-kinds';
 import { invalidateSites } from '@/hooks/useSites';
@@ -244,6 +245,9 @@ export default function SiteSettings() {
         <title>{pageTitle('Settings', site.name)}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={site.name} siteDomain={site.domain} flush>
+        <div className="sp-setup-wrap">
+          <SetupChecklist siteId={siteId} />
+        </div>
         <ProductDetails site={site} onSaved={(next) => setSite(next)} />
 
         {kind === 'cal_link' && <CalBookingLink siteId={siteId} number={num('Booking link')} />}
@@ -273,6 +277,7 @@ ts.track('feature_used', { name: 'block' });  // when something happens`;
 
         {isWebsite && (<>
         <SettingsSection
+          id="tracking"
           number={num('Tracking')}
           title="Tracking code"
           description="Add the snippet before the closing </head> tag. For Stripe, pass the two tracking cookies as checkout metadata; payments then sync on their own, no webhook needed."

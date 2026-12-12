@@ -1,6 +1,7 @@
 import { withAuth } from '@/lib/withAuth';
 import { getDb } from '@/lib/db';
 import { publicSite } from '@/lib/analytics';
+import { APP_NAME } from '@/lib/brand';
 
 export default withAuth(async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -18,7 +19,7 @@ export default withAuth(async function handler(req, res) {
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
-  const trackingSnippet = `<!-- Traffic Source Analytics -->
+  const trackingSnippet = `<!-- ${APP_NAME} -->
 <script defer src="${appUrl}/t.js" data-site="${site.id}"></script>`;
 
   const stripeSnippet = `// In your checkout API route, pass the tracking cookies as metadata:

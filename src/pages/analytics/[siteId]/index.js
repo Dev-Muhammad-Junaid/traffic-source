@@ -14,6 +14,7 @@ import { getCountryName, buildPageHref } from '@/lib/formatters';
 import CountryFlag from '@/components/ui/CountryFlag';
 import TechIcon from '@/components/ui/TechIcon';
 import ChannelIcon from '@/components/ui/ChannelIcon';
+import SetupChecklist from '@/components/ui/SetupChecklist';
 
 const FILTER_LABELS = {
   date: 'Day',
@@ -180,6 +181,7 @@ export default function Analytics() {
         <title>{pageTitle(data.site?.name || 'Analytics')}</title>
       </Head>
       <DashboardLayout siteId={siteId} siteName={data.site?.name} siteDomain={data.site?.domain}>
+        <SetupChecklist siteId={siteId} compact />
 
         {hasFilters && (
           <div className="filter-bar">

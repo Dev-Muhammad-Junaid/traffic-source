@@ -8,7 +8,7 @@ import LiveOverview from '@/components/ui/LiveOverview';
 import { useAuth } from '@/contexts/AuthContext';
 import { invalidateSites } from '@/hooks/useSites';
 import { pageTitle } from '@/lib/brand';
-import { SITE_KINDS } from '@/lib/site-kinds';
+import { SITE_KINDS, displayAddress } from '@/lib/site-kinds';
 import ProductIcon from '@/components/ui/ProductIcon';
 import { CHANNEL_NAMES } from '@/lib/channels';
 
@@ -163,7 +163,9 @@ function PortfolioSheet({ onLive }) {
   const products = useMemo(() => {
     if (!data) return [];
     const q = search.trim().toLowerCase();
-    const rows = q ? data.products.filter((p) => `${p.name} ${p.domain} ${p.kind_label}`.toLowerCase().includes(q)) : [...data.products];
+    const rows = q
+      ? data.products.filter((p) => `${p.name} ${p.domain} ${displayAddress(p.domain)} ${p.kind_label}`.toLowerCase().includes(q))
+      : [...data.products];
     const dir = sort.dir === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
       if (sort.key === 'name') return dir * a.name.localeCompare(b.name);
@@ -451,6 +453,19 @@ function PortfolioSheet({ onLive }) {
                 </h2>
               </div>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                {presentKinds.length > 1 && (
+                  <label className="sp-meta" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    Kind
+                    <select className="sp-input" value={params.kind || ''} onChange={(e) => setParams({ kind: e.target.value })}>
+                      <option value="">All kinds ({data.kinds.all})</option>
+                      {presentKinds.map((k) => (
+                        <option key={k} value={k}>
+                          {SITE_KINDS[k]} ({data.kinds[k]})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="sp-meta" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   Find a product
                   <input className="sp-input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or domain" style={{ width: 240 }} />
@@ -467,7 +482,7 @@ function PortfolioSheet({ onLive }) {
             {data.products.length === 0 ? (
               <div className="empty-state">
                 <h3>{data.kinds.all ? 'No products of this kind' : 'Nothing tracked yet'}</h3>
-                <p>Add a website, Chrome extension, Cal.com link or app to start.</p>
+                <p>Add a website, browser extension, Cal.com link or app to start.</p>
                 <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
                   Add product
                 </button>
@@ -537,8 +552,8 @@ function ProductRow({ p, compare, onOpen }) {
             <Link href={`/analytics/${p.id}`} className="sp-name" onClick={(e) => e.stopPropagation()}>
               {p.name}
             </Link>
-            <div className="sp-meta sp-muted" style={{ fontSize: 12 }}>
-              {p.domain}
+            <div className="sp-meta sp-muted sp-product-address" style={{ fontSize: 12 }} title={p.domain}>
+              {displayAddress(p.domain)}
             </div>
           </div>
         </div>
@@ -555,7 +570,7 @@ function ProductRow({ p, compare, onOpen }) {
       <td className="sp-meta is-num">{noData ? '—' : `${p.bounce_rate}%`}</td>
       <td>
         {noData ? (
-          <Link className="sp-link" href={`/analytics/${p.id}/settings`} onClick={(e) => e.stopPropagation()}>
+          <Link className="sp-link" href={`/analytics/${p.id}`} onClick={(e) => e.stopPropagation()}>
             {SETUP_HINT[p.kind] || 'Set up tracking'} &gt;&gt;&gt;
           </Link>
         ) : (
@@ -637,7 +652,8 @@ function AddProduct({ onClose }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Could not add the product');
       await invalidateSites();
-      router.push(`/analytics/${body.site.id}/settings`);
+      // The Overview opens with the setup checklist, snippet included.
+      router.push(`/analytics/${body.site.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -676,7 +692,7 @@ function AddProduct({ onClose }) {
             </div>
             {kind !== 'website' && (
               <p className="sp-muted" style={{ fontSize: 13, margin: 0 }}>
-                The product gets its own sheet now. Its tracking snippet and store connection are in its settings.
+                The product gets its own sheet, which opens on a setup checklist: the snippet or store links, step by step.
               </p>
             )}
           </div>
