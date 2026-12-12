@@ -20,16 +20,54 @@ export function parsePlayPackage(input) {
   return PACKAGE.test(candidate) ? candidate : null;
 }
 
+/** "chromewebstore.google.com/detail/name/<32 letters a-p>" or the bare id → the id. */
+export function parseChromeExtensionId(input) {
+  const m = String(input || '').toLowerCase().match(/(?:^|[^a-z])([a-p]{32})(?:[^a-z]|$)/);
+  return m ? m[1] : null;
+}
+
+export const STORE_LABELS = {
+  app_store: 'App Store',
+  google_play: 'Google Play',
+  chrome_web_store: 'Chrome Web Store',
+};
+
+/** Stores a product kind can list on. An extension's App Store listing is its Mac (Safari) app. */
+export function storesForKind(kind) {
+  if (kind === 'ios_app') return ['app_store'];
+  if (kind === 'android_app') return ['google_play'];
+  if (kind === 'extension') return ['chrome_web_store', 'app_store'];
+  return [];
+}
+
+/** The single store of an app kind (iOS, Android); null for kinds with several or none. */
 export function storeForKind(kind) {
-  if (kind === 'ios_app') return 'app_store';
-  if (kind === 'android_app') return 'google_play';
+  const stores = storesForKind(kind);
+  return stores.length === 1 ? stores[0] : null;
+}
+
+/** Read a store's app id from what was typed. */
+export function parseStoreRef(store, input) {
+  if (store === 'app_store') return parseAppStoreId(input);
+  if (store === 'google_play') return parsePlayPackage(input);
+  if (store === 'chrome_web_store') return parseChromeExtensionId(input);
   return null;
 }
 
+/** Store links readable from the product's own address: [{ store, ref }]. */
+export function storeRefsFor(kind, domain) {
+  const out = [];
+  for (const store of storesForKind(kind)) {
+    const ref = parseStoreRef(store, domain);
+    if (ref) out.push({ store, ref });
+    if (kind === 'extension' && ref) break; // the address is one listing, not both
+  }
+  return out;
+}
+
+/** The app id for a single-store kind (kept for callers of the iOS/Android flow). */
 export function appRefFor(kind, domain) {
-  if (kind === 'ios_app') return parseAppStoreId(domain);
-  if (kind === 'android_app') return parsePlayPackage(domain);
-  return null;
+  return storeRefsFor(kind, domain)[0]?.ref || null;
 }
 
 /** Gunzip bytes with the platform's DecompressionStream (Workers and Node 18+). */

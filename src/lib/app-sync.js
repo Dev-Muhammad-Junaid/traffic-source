@@ -1,5 +1,5 @@
 /**
- * Daily sync for iOS and Android app products (/api/cron/apps-sync).
+ * Daily sync for app and browser-extension products (/api/cron/apps-sync).
  *
  * iOS: Apple's daily sales report covers the whole account, so each date is
  * fetched once and split across the linked apps. The first run backfills
@@ -7,12 +7,15 @@
  * Android: each run reads the current and previous month's Play Console
  * files (Google rewrites them during the month), the last week of reviews
  * and 30 days of vitals.
+ * Chrome Web Store: the public listing's user count and rating, once a day.
+ * A browser extension's Safari version is a Mac App Store app, synced as iOS.
  *
  * Statements run in one batch per app, sequentially, never in parallel.
  */
 import { getDb } from './db';
 import { isRateLimitError } from './rate-limit';
-import { appRefFor, storeForKind, isoDaysAgo, datesBetween } from './app-data';
+import { storeRefsFor, storesForKind, isoDaysAgo, datesBetween } from './app-data';
+import { fetchChromeListing } from './chrome-web-store';
 import {
   getAppStoreCredentials,
   appStoreToken,
@@ -36,24 +39,29 @@ const REFRESH_DAYS = 3;
 const MAX_DAYS_PER_RUN = 35;
 const STALE_SYNC_MINUTES = 20;
 
-/** Make sure every iOS / Android product whose id can be read has a store link. */
+const STORE_KINDS = "('ios_app', 'android_app', 'extension')";
+
+/**
+ * Make sure every app or extension product whose store id can be read from its
+ * address has that store link, and drop links to stores its kind can't have
+ * (after the kind changed). Links added or edited in settings are kept.
+ */
 export async function autoLinkApps(db, { userId = null } = {}) {
   const sites = userId
-    ? await db.prepare("SELECT id, kind, domain FROM sites WHERE user_id = ? AND kind IN ('ios_app', 'android_app')").all(userId)
-    : await db.prepare("SELECT id, kind, domain FROM sites WHERE kind IN ('ios_app', 'android_app')").all();
+    ? await db.prepare(`SELECT id, kind, domain FROM sites WHERE user_id = ? AND kind IN ${STORE_KINDS}`).all(userId)
+    : await db.prepare(`SELECT id, kind, domain FROM sites WHERE kind IN ${STORE_KINDS}`).all();
   const linked = [];
   for (const s of sites) {
-    const ref = appRefFor(s.kind, s.domain);
-    if (!ref) continue;
-    const existing = await db.prepare('SELECT site_id, store FROM app_links WHERE site_id = ?').get(s.id);
-    if (existing && existing.store === storeForKind(s.kind)) continue;
-    await db
-      .prepare(
-        `INSERT INTO app_links (site_id, store, app_ref) VALUES (?, ?, ?)
-         ON CONFLICT(site_id) DO UPDATE SET store = excluded.store, app_ref = excluded.app_ref, status = 'active', last_error = NULL`
-      )
-      .run(s.id, storeForKind(s.kind), ref);
-    linked.push(s.id);
+    const allowed = storesForKind(s.kind);
+    const existing = await db.prepare('SELECT store FROM app_links WHERE site_id = ?').all(s.id);
+    for (const e of existing) {
+      if (!allowed.includes(e.store)) await db.prepare('DELETE FROM app_links WHERE site_id = ? AND store = ?').run(s.id, e.store);
+    }
+    for (const { store, ref } of storeRefsFor(s.kind, s.domain)) {
+      if (existing.some((e) => e.store === store)) continue;
+      await db.prepare('INSERT INTO app_links (site_id, store, app_ref) VALUES (?, ?, ?) ON CONFLICT(site_id, store) DO NOTHING').run(s.id, store, ref);
+      linked.push(s.id);
+    }
   }
   return linked;
 }
@@ -61,31 +69,31 @@ export async function autoLinkApps(db, { userId = null } = {}) {
 const int = (v) => Math.round(Number(v) || 0);
 
 /** One day of App Store sales for one app (summary null = nothing sold). Exported for tests. */
-export function buildIosDayStatements(siteId, date, summary) {
+export function buildIosDayStatements(siteId, date, summary, store = 'app_store') {
   const s = summary || { installs: 0, redownloads: 0, updates: 0, iapUnits: 0, refunds: 0, proceeds: {}, countries: {} };
   const out = [
     {
-      sql: `INSERT INTO app_daily (site_id, date, installs, redownloads, updates, iap_units, refunds)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(site_id, date) DO UPDATE SET installs = excluded.installs, redownloads = excluded.redownloads,
+      sql: `INSERT INTO app_daily (site_id, store, date, installs, redownloads, updates, iap_units, refunds)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(site_id, store, date) DO UPDATE SET installs = excluded.installs, redownloads = excluded.redownloads,
               updates = excluded.updates, iap_units = excluded.iap_units, refunds = excluded.refunds`,
-      params: [siteId, date, int(s.installs), int(s.redownloads), int(s.updates), int(s.iapUnits), int(s.refunds)],
+      params: [siteId, store, date, int(s.installs), int(s.redownloads), int(s.updates), int(s.iapUnits), int(s.refunds)],
     },
-    { sql: 'DELETE FROM app_daily_countries WHERE site_id = ? AND date = ?', params: [siteId, date] },
-    { sql: 'DELETE FROM app_proceeds WHERE site_id = ? AND date = ?', params: [siteId, date] },
+    { sql: 'DELETE FROM app_daily_countries WHERE site_id = ? AND store = ? AND date = ?', params: [siteId, store, date] },
+    { sql: 'DELETE FROM app_proceeds WHERE site_id = ? AND store = ? AND date = ?', params: [siteId, store, date] },
   ];
   for (const [country, installs] of Object.entries(s.countries || {})) {
     if (!installs) continue;
     out.push({
-      sql: 'INSERT INTO app_daily_countries (site_id, date, country, installs) VALUES (?, ?, ?, ?)',
-      params: [siteId, date, country.slice(0, 8), int(installs)],
+      sql: 'INSERT INTO app_daily_countries (site_id, store, date, country, installs) VALUES (?, ?, ?, ?, ?)',
+      params: [siteId, store, date, country.slice(0, 8), int(installs)],
     });
   }
   for (const [currency, amount] of Object.entries(s.proceeds || {})) {
     if (!amount) continue;
     out.push({
-      sql: 'INSERT INTO app_proceeds (site_id, date, currency, amount) VALUES (?, ?, ?, ?)',
-      params: [siteId, date, currency.slice(0, 8), Number(amount)],
+      sql: 'INSERT INTO app_proceeds (site_id, store, date, currency, amount) VALUES (?, ?, ?, ?, ?)',
+      params: [siteId, store, date, currency.slice(0, 8), Number(amount)],
     });
   }
   return out;
@@ -96,17 +104,17 @@ export function buildPlayStatements(siteId, installDays, ratingDays) {
   const out = [];
   for (const [date, d] of installDays || []) {
     out.push({
-      sql: `INSERT INTO app_daily (site_id, date, installs, uninstalls, updates, active_devices, total_installs)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(site_id, date) DO UPDATE SET installs = excluded.installs, uninstalls = excluded.uninstalls,
+      sql: `INSERT INTO app_daily (site_id, store, date, installs, uninstalls, updates, active_devices, total_installs)
+            VALUES (?, 'google_play', ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(site_id, store, date) DO UPDATE SET installs = excluded.installs, uninstalls = excluded.uninstalls,
               updates = excluded.updates, active_devices = excluded.active_devices, total_installs = excluded.total_installs`,
       params: [siteId, date, int(d.installs), int(d.uninstalls), int(d.updates), d.hasActive ? int(d.activeDevices) : null, d.hasTotal ? int(d.totalInstalls) : null],
     });
     if (Object.keys(d.countries || {}).length) {
-      out.push({ sql: 'DELETE FROM app_daily_countries WHERE site_id = ? AND date = ?', params: [siteId, date] });
+      out.push({ sql: "DELETE FROM app_daily_countries WHERE site_id = ? AND store = 'google_play' AND date = ?", params: [siteId, date] });
       for (const [country, installs] of Object.entries(d.countries)) {
         out.push({
-          sql: 'INSERT INTO app_daily_countries (site_id, date, country, installs) VALUES (?, ?, ?, ?)',
+          sql: "INSERT INTO app_daily_countries (site_id, store, date, country, installs) VALUES (?, 'google_play', ?, ?, ?)",
           params: [siteId, date, country.slice(0, 8), int(installs)],
         });
       }
@@ -115,8 +123,8 @@ export function buildPlayStatements(siteId, installDays, ratingDays) {
   for (const [date, r] of ratingDays || []) {
     if (r.average == null) continue;
     out.push({
-      sql: `INSERT INTO app_daily (site_id, date, rating_avg) VALUES (?, ?, ?)
-            ON CONFLICT(site_id, date) DO UPDATE SET rating_avg = excluded.rating_avg`,
+      sql: `INSERT INTO app_daily (site_id, store, date, rating_avg) VALUES (?, 'google_play', ?, ?)
+            ON CONFLICT(site_id, store, date) DO UPDATE SET rating_avg = excluded.rating_avg`,
       params: [siteId, date, r.average],
     });
   }
@@ -158,22 +166,30 @@ function monthsCovering(from, to) {
   return out;
 }
 
-async function markSyncing(db, siteId) {
+// Each takes the link row ({ site_id, store }): a product can have one link per store.
+async function markSyncing(db, l) {
   await db
-    .prepare("UPDATE app_links SET status = 'syncing', last_error = NULL, sync_started_at = datetime('now') WHERE site_id = ?")
-    .run(siteId);
+    .prepare("UPDATE app_links SET status = 'syncing', last_error = NULL, sync_started_at = datetime('now') WHERE site_id = ? AND store = ?")
+    .run(l.site_id, l.store);
 }
 
-async function markDone(db, siteId, appName) {
+async function markDone(db, l, appName, iconUrl = null) {
   await db
     .prepare(
-      "UPDATE app_links SET status = 'active', last_error = NULL, last_sync_at = datetime('now'), app_name = COALESCE(?, app_name) WHERE site_id = ?"
+      `UPDATE app_links SET status = 'active', last_error = NULL, last_sync_at = datetime('now'),
+         app_name = COALESCE(?, app_name), icon_url = COALESCE(?, icon_url) WHERE site_id = ? AND store = ?`
     )
-    .run(appName || null, siteId);
+    .run(appName || null, iconUrl || null, l.site_id, l.store);
 }
 
-async function markError(db, siteId, message) {
-  await db.prepare("UPDATE app_links SET status = 'error', last_error = ? WHERE site_id = ?").run(String(message).slice(0, 500), siteId);
+async function markError(db, l, message) {
+  await db
+    .prepare("UPDATE app_links SET status = 'error', last_error = ? WHERE site_id = ? AND store = ?")
+    .run(String(message).slice(0, 500), l.site_id, l.store);
+}
+
+async function setNote(db, l, note) {
+  await db.prepare('UPDATE app_links SET last_error = ? WHERE site_id = ? AND store = ?').run(String(note).slice(0, 500), l.site_id, l.store);
 }
 
 function isDue(link, { force, maxAgeHours }) {
@@ -190,13 +206,13 @@ async function syncIos(db, links, { now }) {
   const creds = await getAppStoreCredentials();
   if (!creds) {
     for (const l of links) {
-      await markError(db, l.site_id, 'App Store Connect is not connected. Add an API key in Settings → Integrations.');
+      await markError(db, l, 'App Store Connect is not connected. Add an API key in Settings → Integrations.');
       results.push({ siteId: l.site_id, error: 'not_connected' });
     }
     return { results };
   }
 
-  for (const l of links) await markSyncing(db, l.site_id);
+  for (const l of links) await markSyncing(db, l);
   try {
     const token = await appStoreToken(creds);
     const apps = await listAppStoreApps(token);
@@ -209,7 +225,9 @@ async function syncIos(db, links, { now }) {
       const end = isoDaysAgo(1, now);
       let start = isoDaysAgo(REFRESH_DAYS, now);
       for (const l of links) {
-        const row = await db.prepare('SELECT MAX(date) AS d FROM app_daily WHERE site_id = ? AND installs IS NOT NULL AND updates IS NOT NULL').get(l.site_id);
+        const row = await db
+          .prepare("SELECT MAX(date) AS d FROM app_daily WHERE site_id = ? AND store = 'app_store' AND installs IS NOT NULL AND updates IS NOT NULL")
+          .get(l.site_id);
         const from = row?.d ? isoDaysAgo(REFRESH_DAYS, new Date(`${row.d}T12:00:00Z`)) : isoDaysAgo(BACKFILL_DAYS, now);
         if (from < start) start = from;
       }
@@ -227,7 +245,7 @@ async function syncIos(db, links, { now }) {
     for (const l of links) {
       try {
         if (!byId.has(String(l.app_ref))) {
-          await markError(db, l.site_id, `App ${l.app_ref} is not on this App Store Connect account.`);
+          await markError(db, l, `App ${l.app_ref} is not on this App Store Connect account.`);
           results.push({ siteId: l.site_id, error: 'app_not_found' });
           continue;
         }
@@ -236,23 +254,23 @@ async function syncIos(db, links, { now }) {
         const statements = buildReviewStatements(l.site_id, 'app_store', reviews);
         if (rating?.average != null) {
           statements.push({
-            sql: `INSERT INTO app_daily (site_id, date, rating_avg, rating_count) VALUES (?, ?, ?, ?)
-                  ON CONFLICT(site_id, date) DO UPDATE SET rating_avg = excluded.rating_avg, rating_count = excluded.rating_count`,
+            sql: `INSERT INTO app_daily (site_id, store, date, rating_avg, rating_count) VALUES (?, 'app_store', ?, ?, ?)
+                  ON CONFLICT(site_id, store, date) DO UPDATE SET rating_avg = excluded.rating_avg, rating_count = excluded.rating_count`,
             params: [l.site_id, isoDaysAgo(0, now), rating.average, rating.count],
           });
         }
         if (statements.length) await db.batch(statements);
-        await markDone(db, l.site_id, byId.get(String(l.app_ref))?.name);
-        if (salesNote) await db.prepare('UPDATE app_links SET last_error = ? WHERE site_id = ?').run(salesNote, l.site_id);
+        await markDone(db, l, byId.get(String(l.app_ref))?.name, rating?.icon);
+        if (salesNote) await setNote(db, l, salesNote);
         results.push({ siteId: l.site_id, reviews: reviews.length, rating: rating?.average ?? null });
       } catch (err) {
-        await markError(db, l.site_id, err.message || err);
+        await markError(db, l, err.message || err);
         results.push({ siteId: l.site_id, error: err.message, rateLimited: isRateLimitError(err) });
         if (isRateLimitError(err)) return { results, stopped: 'rate_limited' };
       }
     }
   } catch (err) {
-    for (const l of links) await markError(db, l.site_id, err.message || err);
+    for (const l of links) await markError(db, l, err.message || err);
     results.push({ error: err.message, rateLimited: isRateLimitError(err) });
     return { results, stopped: isRateLimitError(err) ? 'rate_limited' : 'error' };
   }
@@ -264,7 +282,7 @@ async function syncAndroid(db, links, { now }) {
   const creds = await getPlayCredentials();
   if (!creds) {
     for (const l of links) {
-      await markError(db, l.site_id, 'Google Play is not connected. Add a service account in Settings → Integrations.');
+      await markError(db, l, 'Google Play is not connected. Add a service account in Settings → Integrations.');
       results.push({ siteId: l.site_id, error: 'not_connected' });
     }
     return { results };
@@ -274,12 +292,12 @@ async function syncAndroid(db, links, { now }) {
   try {
     token = await playAccessToken(creds.account);
   } catch (err) {
-    for (const l of links) await markError(db, l.site_id, err.message || err);
+    for (const l of links) await markError(db, l, err.message || err);
     return { results: [{ error: err.message }], stopped: 'error' };
   }
 
   for (const l of links) {
-    await markSyncing(db, l.site_id);
+    await markSyncing(db, l);
     const pkg = l.app_ref;
     const notes = [];
     try {
@@ -320,11 +338,36 @@ async function syncAndroid(db, links, { now }) {
       }
 
       if (statements.length) await db.batch(statements);
-      await markDone(db, l.site_id, null);
-      if (notes.length) await db.prepare('UPDATE app_links SET last_error = ? WHERE site_id = ?').run(notes.join(' ').slice(0, 500), l.site_id);
+      await markDone(db, l, null);
+      if (notes.length) await setNote(db, l, notes.join(' '));
       results.push({ siteId: l.site_id, statements: statements.length, notes });
     } catch (err) {
-      await markError(db, l.site_id, err.message || err);
+      await markError(db, l, err.message || err);
+      results.push({ siteId: l.site_id, error: err.message, rateLimited: isRateLimitError(err) });
+      if (isRateLimitError(err)) return { results, stopped: 'rate_limited' };
+    }
+  }
+  return { results };
+}
+
+/** Chrome Web Store: today's user count and rating from each extension's public listing. */
+async function syncChrome(db, links, { now }) {
+  const results = [];
+  for (const l of links) {
+    await markSyncing(db, l);
+    try {
+      const listing = await fetchChromeListing(l.app_ref);
+      await db
+        .prepare(
+          `INSERT INTO app_daily (site_id, store, date, active_devices, rating_avg, rating_count) VALUES (?, 'chrome_web_store', ?, ?, ?, ?)
+           ON CONFLICT(site_id, store, date) DO UPDATE SET active_devices = excluded.active_devices,
+             rating_avg = excluded.rating_avg, rating_count = excluded.rating_count`
+        )
+        .run(l.site_id, isoDaysAgo(0, now), listing.users, listing.ratingAvg, listing.ratingCount);
+      await markDone(db, l, listing.name, listing.icon);
+      results.push({ siteId: l.site_id, users: listing.users, rating: listing.ratingAvg });
+    } catch (err) {
+      await markError(db, l, err.message || err);
       results.push({ siteId: l.site_id, error: err.message, rateLimited: isRateLimitError(err) });
       if (isRateLimitError(err)) return { results, stopped: 'rate_limited' };
     }
@@ -343,8 +386,10 @@ export async function syncAllApps({ force = false, maxAgeHours = 20, userId = nu
 
   const ios = due.filter((l) => l.store === 'app_store');
   const android = due.filter((l) => l.store === 'google_play');
+  const chrome = due.filter((l) => l.store === 'chrome_web_store');
   const out = { synced: due.length, skipped: links.length - due.length };
   if (ios.length) out.appStore = await syncIos(db, ios, { now });
   if (android.length) out.googlePlay = await syncAndroid(db, android, { now });
+  if (chrome.length) out.chromeWebStore = await syncChrome(db, chrome, { now });
   return out;
 }

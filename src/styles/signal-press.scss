@@ -723,6 +723,28 @@ html[data-theme='dark'] .sp-tab[aria-current='page'] {
     color: var(--ink);
 }
 
+// Products page: icon beside the product's name and address.
+.sp-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.sp-product-icon {
+    display: block;
+    object-fit: cover;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--rule-table);
+
+    &.is-letter {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-display);
+        color: var(--text-muted);
+    }
+}
+
 .sp-main {
     padding: 24px 28px 36px;
     flex: 1;

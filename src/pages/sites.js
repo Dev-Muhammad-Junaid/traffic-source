@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { invalidateSites } from '@/hooks/useSites';
 import { pageTitle } from '@/lib/brand';
 import { SITE_KINDS } from '@/lib/site-kinds';
+import ProductIcon from '@/components/ui/ProductIcon';
 import { CHANNEL_NAMES } from '@/lib/channels';
 
 const PERIODS = [
@@ -37,13 +38,13 @@ const SETUP_HINT = {
   cal_link: 'Create the booking link',
   ios_app: 'Connect App Store Connect',
   android_app: 'Connect Google Play',
-  chrome_extension: 'Link its Google Analytics',
+  extension: 'Add its store listings',
 };
 
 // What to type in "Add product" for each kind.
 const KIND_HINTS = {
   website: { label: 'Domain', placeholder: 'example.com' },
-  chrome_extension: { label: 'Extension ID or store link', placeholder: 'chromewebstore.google.com/detail/…' },
+  extension: { label: 'Chrome Web Store or Mac App Store link', placeholder: 'chromewebstore.google.com/detail/…' },
   cal_link: { label: 'Booking link', placeholder: 'cal.com/you/30min' },
   ios_app: { label: 'App Store link or bundle ID', placeholder: 'apps.apple.com/app/id…' },
   android_app: { label: 'Play Store package', placeholder: 'com.example.app' },
@@ -530,11 +531,16 @@ function ProductRow({ p, compare, onOpen }) {
   return (
     <tr className={`is-link${noData ? ' is-pending' : ''}`} onClick={onOpen}>
       <th scope="row" style={{ fontWeight: 400 }}>
-        <Link href={`/analytics/${p.id}`} className="sp-name" onClick={(e) => e.stopPropagation()}>
-          {p.name}
-        </Link>
-        <div className="sp-meta sp-muted" style={{ fontSize: 12 }}>
-          {p.domain}
+        <div className="sp-product">
+          <ProductIcon name={p.name} domain={p.domain} kind={p.kind} iconUrl={p.icon_url} />
+          <div style={{ minWidth: 0 }}>
+            <Link href={`/analytics/${p.id}`} className="sp-name" onClick={(e) => e.stopPropagation()}>
+              {p.name}
+            </Link>
+            <div className="sp-meta sp-muted" style={{ fontSize: 12 }}>
+              {p.domain}
+            </div>
+          </div>
         </div>
       </th>
       <td className="sp-meta">{p.kind_label}</td>
@@ -549,7 +555,7 @@ function ProductRow({ p, compare, onOpen }) {
       <td className="sp-meta is-num">{noData ? '—' : `${p.bounce_rate}%`}</td>
       <td>
         {noData ? (
-          <Link className="sp-link" href={`/analytics/${p.id}${p.kind === 'chrome_extension' ? '/ga4' : '/settings'}`} onClick={(e) => e.stopPropagation()}>
+          <Link className="sp-link" href={`/analytics/${p.id}/settings`} onClick={(e) => e.stopPropagation()}>
             {SETUP_HINT[p.kind] || 'Set up tracking'} &gt;&gt;&gt;
           </Link>
         ) : (

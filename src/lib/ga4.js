@@ -216,7 +216,7 @@ export async function runGa4Report(accessToken, propertyId, { startDate, endDate
  */
 export function ga4MatchToken(site) {
   const raw = String(site?.domain || '').trim().toLowerCase();
-  if (site?.kind === 'chrome_extension') {
+  if (site?.kind === 'extension') {
     const id = raw.match(/[a-p]{32}/);
     if (id) return id[0];
   }

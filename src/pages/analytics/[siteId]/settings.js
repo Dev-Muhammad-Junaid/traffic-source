@@ -248,6 +248,28 @@ export default function SiteSettings() {
 
         {kind === 'cal_link' && <CalBookingLink siteId={siteId} number={num('Booking link')} />}
         {(kind === 'ios_app' || kind === 'android_app') && <AppStoreLink siteId={siteId} kind={kind} number={num('Store')} />}
+        {kind === 'extension' && <AppStoreLink siteId={siteId} kind={kind} store="chrome_web_store" number={num('Chrome')} />}
+        {kind === 'extension' && <AppStoreLink siteId={siteId} kind={kind} store="app_store" number={num('Safari')} />}
+        {kind === 'extension' && (
+          <SettingsSection
+            number={num('Usage')}
+            title="Usage inside the extension"
+            description="Extensions can't load scripts from the web, so copy the tracker file into your extension, then send a page view when a screen opens and an event when something happens. Chrome and Safari users show up in this product's Overview, split by browser. Add this dashboard's address to host_permissions if your extension's fetches are restricted."
+          >
+            <p style={{ fontSize: 14 }}>
+              <a href="/extension-tracker.js" download>Download extension-tracker.js</a>, put it in your extension, then:
+            </p>
+            {(() => {
+              const code = `import { createTracker } from './extension-tracker.js';
+
+const ts = createTracker({ siteId: ${site.id}, endpoint: '${typeof window === 'undefined' ? '' : window.location.origin}' });
+
+ts.pageview('/popup');                       // when the popup opens
+ts.track('feature_used', { name: 'block' });  // when something happens`;
+              return <CodeBlock code={code} onCopy={() => copyToClipboard(code)} />;
+            })()}
+          </SettingsSection>
+        )}
 
         {isWebsite && (<>
         <SettingsSection
@@ -390,7 +412,7 @@ function ProductDetails({ site, onSaved }) {
     <SettingsSection
       number="01 / Product"
       title="Name and kind"
-      description="Kind decides how the portfolio groups this product: website, Chrome extension, Cal.com link, iOS or Android app."
+      description="Kind decides how the portfolio groups this product: website, browser extension, Cal.com link, iOS or Android app."
     >
       <form className="sp-field-row" onSubmit={save}>
         <div className="form-group">
