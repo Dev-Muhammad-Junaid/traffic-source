@@ -204,17 +204,75 @@ export async function fetchAppStoreReviews(token, appId, limit = 50) {
   }));
 }
 
-/** Average rating and rating count in one storefront, from the public lookup. */
-export async function fetchAppStoreRating(appId, country = 'us') {
-  const res = await fetchWithLimits('itunes', `https://itunes.apple.com/lookup?id=${encodeURIComponent(appId)}&country=${country}`, {}, { retries: 1 });
-  if (!res.ok) return null;
-  const body = await res.json().catch(() => null);
-  const app = body?.results?.[0];
-  if (!app) return null;
+function decodeEntities(s) {
+  return String(s)
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * Name, icon and rating from a public App Store page. Exported for tests.
+ * The page's JSON-LD carries the rating (only once an app has ratings) and
+ * the app icon, which Apple's image server serves square at any size.
+ */
+export function parseAppStorePage(html) {
+  const s = String(html || '');
+  const title = s.match(/<meta property="og:title" content="([^"]+)"/i);
+  const image = s.match(/<meta property="og:image" content="([^"]+)"/i);
+  const rating = s.match(/"aggregateRating":\{[^}]*\}/);
+  if (!title && !image) return null;
+
+  let average = null;
+  let count = null;
+  if (rating) {
+    try {
+      const r = JSON.parse(rating[0].slice('"aggregateRating":'.length));
+      const value = Number(r.ratingValue);
+      const n = Number(r.ratingCount ?? r.reviewCount);
+      if (Number.isFinite(value)) average = Math.round(value * 100) / 100;
+      if (Number.isFinite(n)) count = n;
+    } catch {
+      // Malformed JSON-LD: no rating this time.
+    }
+  }
+
+  // The app's own icon is the "image" of the page's JSON-LD; the share image is
+  // usually a placeholder card. Apple's image server sizes it from the path.
+  const ldImage = s.match(/"image":"(https:\/\/is\d-ssl\.mzstatic\.com\/image\/thumb\/[^"]*\/AppIcon[^"]*)"/);
+  const candidate = ldImage ? ldImage[1] : image ? decodeEntities(image[1]) : '';
+  const icon = /\/AppIcon[^/]*\.(png|jpe?g)\/\d+x\d+\w*\.(png|jpe?g|webp)$/i.test(candidate)
+    ? candidate.replace(/\/\d+x\d+\w*\.(png|jpe?g|webp)$/i, '/512x512bb.png')
+    : null;
+
   return {
-    name: app.trackName || null,
-    icon: app.artworkUrl512 || app.artworkUrl100 || null,
-    average: typeof app.averageUserRating === 'number' ? Math.round(app.averageUserRating * 100) / 100 : null,
-    count: typeof app.userRatingCount === 'number' ? app.userRatingCount : null,
+    name: title ? decodeEntities(title[1]).replace(/\s*(App\s*)?-\s*App Store$/i, '').replace(/^\u200e/, '').trim() || null : null,
+    icon,
+    average,
+    count,
   };
+}
+
+/**
+ * Average rating and rating count in one storefront, from the public App
+ * Store page. (The itunes.apple.com lookup API answers 403 to Cloudflare
+ * Workers, so it can't be used from production.)
+ */
+export async function fetchAppStoreRating(appId, country = 'us') {
+  const res = await fetchWithLimits(
+    'itunes',
+    `https://apps.apple.com/${country}/app/id${encodeURIComponent(appId)}`,
+    {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    },
+    { retries: 1 }
+  );
+  if (!res.ok) return null;
+  return parseAppStorePage(await res.text());
 }
