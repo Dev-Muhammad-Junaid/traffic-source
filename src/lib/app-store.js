@@ -213,6 +213,7 @@ export async function fetchAppStoreRating(appId, country = 'us') {
   if (!app) return null;
   return {
     name: app.trackName || null,
+    icon: app.artworkUrl512 || app.artworkUrl100 || null,
     average: typeof app.averageUserRating === 'number' ? Math.round(app.averageUserRating * 100) / 100 : null,
     count: typeof app.userRatingCount === 'number' ? app.userRatingCount : null,
   };

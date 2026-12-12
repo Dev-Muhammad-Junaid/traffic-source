@@ -336,7 +336,7 @@ describe('GA4 property suggestion per product kind', () => {
     const { ga4MatchToken } = await import('@/lib/ga4');
     expect(ga4MatchToken({ kind: 'website', domain: 'www.snapdownapp.com' })).toBe('snapdownapp');
     expect(ga4MatchToken({ kind: 'cal_link', domain: 'cal.com/mjunaid/30min' })).toBe('mjunaid');
-    expect(ga4MatchToken({ kind: 'chrome_extension', domain: 'chromewebstore.google.com/detail/distract/bbaaefjcbeebkkdidmcgnfkjllclmoba' })).toBe('bbaaefjcbeebkkdidmcgnfkjllclmoba');
-    expect(ga4MatchToken({ kind: 'chrome_extension', domain: 'chromewebstore.google.com/detail/tabsnooze' })).toBe('chromewebstore');
+    expect(ga4MatchToken({ kind: 'extension', domain: 'chromewebstore.google.com/detail/distract/bbaaefjcbeebkkdidmcgnfkjllclmoba' })).toBe('bbaaefjcbeebkkdidmcgnfkjllclmoba');
+    expect(ga4MatchToken({ kind: 'extension', domain: 'chromewebstore.google.com/detail/tabsnooze' })).toBe('chromewebstore');
   });
 });

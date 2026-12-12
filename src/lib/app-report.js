@@ -14,41 +14,116 @@ function prevRange(range) {
 
 const pct = (cur, prev) => (prev ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
 
-async function totalsFor(db, siteId, range) {
+async function totalsFor(db, siteId, range, store = null) {
   return db
     .prepare(
       `SELECT COALESCE(SUM(installs), 0) AS installs, COALESCE(SUM(redownloads), 0) AS redownloads,
               COALESCE(SUM(updates), 0) AS updates, COALESCE(SUM(uninstalls), 0) AS uninstalls,
               COALESCE(SUM(iap_units), 0) AS iap_units, COALESCE(SUM(refunds), 0) AS refunds
-       FROM app_daily WHERE site_id = ? AND date BETWEEN ? AND ?`
+       FROM app_daily WHERE site_id = ? AND date BETWEEN ? AND ?${store ? ' AND store = ?' : ''}`
     )
-    .get(siteId, range.from, range.to);
+    .get(...[siteId, range.from, range.to, ...(store ? [store] : [])]);
 }
 
+const linkView = (l) =>
+  l ? { store: l.store, appRef: l.app_ref, appName: l.app_name, status: l.status, lastSyncAt: l.last_sync_at, lastError: l.last_error } : null;
+
+/** Ratings of several stores as one: averaged by number of ratings. */
+export function combineRatings(ratings) {
+  const known = ratings.filter((r) => r && r.average != null);
+  if (!known.length) return null;
+  if (known.length === 1) return known[0];
+  const weight = known.reduce((n, r) => n + (r.count || 0), 0);
+  const average = weight
+    ? known.reduce((sum, r) => sum + r.average * (r.count || 0), 0) / weight
+    : known.reduce((sum, r) => sum + r.average, 0) / known.length;
+  return {
+    average: Math.round(average * 100) / 100,
+    count: weight,
+    date: known.map((r) => r.date).sort().pop(),
+  };
+}
+
+/**
+ * Store data for a product across every store it lists on (one for an iOS or
+ * Android app; Chrome Web Store and/or Mac App Store for a browser extension).
+ * Totals add the stores up; `stores` has each one on its own.
+ */
 export async function appReport(db, site, range, { reviewLimit = REVIEW_LIMIT, countryLimit = 15 } = {}) {
-  const link = await db.prepare('SELECT * FROM app_links WHERE site_id = ?').get(site.id);
+  // Chrome first for an extension: it is where most extensions are, and it reports users.
+  const ORDER = ['chrome_web_store', 'app_store', 'google_play'];
+  const links = (await db.prepare('SELECT * FROM app_links WHERE site_id = ?').all(site.id)).sort(
+    (a, b) => ORDER.indexOf(a.store) - ORDER.indexOf(b.store)
+  );
   const totals = await totalsFor(db, site.id, range);
   const previous = await totalsFor(db, site.id, prevRange(range));
 
+  // Active devices / users add up across stores (SUM skips stores that don't report them).
   const daily = await db
     .prepare(
-      `SELECT date, installs, redownloads, updates, uninstalls, active_devices, total_installs, iap_units, rating_avg, rating_count
-       FROM app_daily WHERE site_id = ? AND date BETWEEN ? AND ? ORDER BY date`
+      `SELECT date, SUM(installs) AS installs, SUM(redownloads) AS redownloads, SUM(updates) AS updates,
+              SUM(uninstalls) AS uninstalls, SUM(active_devices) AS active_devices, SUM(total_installs) AS total_installs,
+              SUM(iap_units) AS iap_units
+       FROM app_daily WHERE site_id = ? AND date BETWEEN ? AND ? GROUP BY date ORDER BY date`
+    )
+    .all(site.id, range.from, range.to);
+  const dailyByStore = await db
+    .prepare(
+      `SELECT store, date, installs, active_devices, rating_avg, rating_count
+       FROM app_daily WHERE site_id = ? AND date BETWEEN ? AND ? ORDER BY date, store`
     )
     .all(site.id, range.from, range.to);
 
-  const latest = await db
-    .prepare(
-      `SELECT date, rating_avg, rating_count FROM app_daily
-       WHERE site_id = ? AND rating_avg IS NOT NULL ORDER BY date DESC LIMIT 1`
-    )
-    .get(site.id);
-  const active = await db
-    .prepare(
-      `SELECT date, active_devices, total_installs FROM app_daily
-       WHERE site_id = ? AND active_devices IS NOT NULL ORDER BY date DESC LIMIT 1`
-    )
-    .get(site.id);
+  const stores = [];
+  for (const l of links) {
+    const rating = await db
+      .prepare(
+        `SELECT date, rating_avg, rating_count FROM app_daily
+         WHERE site_id = ? AND store = ? AND rating_avg IS NOT NULL ORDER BY date DESC LIMIT 1`
+      )
+      .get(site.id, l.store);
+    const active = await db
+      .prepare(
+        `SELECT date, active_devices, total_installs FROM app_daily
+         WHERE site_id = ? AND store = ? AND active_devices IS NOT NULL ORDER BY date DESC LIMIT 1`
+      )
+      .get(site.id, l.store);
+    // Users at the start of the period, to show growth over it.
+    const first = await db
+      .prepare(
+        `SELECT date, active_devices FROM app_daily
+         WHERE site_id = ? AND store = ? AND active_devices IS NOT NULL AND date BETWEEN ? AND ? ORDER BY date LIMIT 1`
+      )
+      .get(site.id, l.store, range.from, range.to);
+    stores.push({
+      store: l.store,
+      link: linkView(l),
+      totals: await totalsFor(db, site.id, range, l.store),
+      rating: rating ? { average: rating.rating_avg, count: rating.rating_count, date: rating.date } : null,
+      activeDevices: active
+        ? {
+            value: active.active_devices,
+            totalInstalls: active.total_installs,
+            date: active.date,
+            change: first && first.date !== active.date ? active.active_devices - first.active_devices : null,
+          }
+        : null,
+    });
+  }
+
+  const withActive = stores.filter((s) => s.activeDevices);
+  const activeDevices = withActive.length
+    ? {
+        value: withActive.reduce((n, s) => n + (s.activeDevices.value || 0), 0),
+        totalInstalls: withActive.some((s) => s.activeDevices.totalInstalls != null)
+          ? withActive.reduce((n, s) => n + (s.activeDevices.totalInstalls || 0), 0)
+          : null,
+        date: withActive.map((s) => s.activeDevices.date).sort().pop(),
+        change: withActive.some((s) => s.activeDevices.change != null)
+          ? withActive.reduce((n, s) => n + (s.activeDevices.change || 0), 0)
+          : null,
+      }
+    : null;
 
   const proceeds = await db
     .prepare(
@@ -87,16 +162,10 @@ export async function appReport(db, site, range, { reviewLimit = REVIEW_LIMIT, c
     .get(site.id, range.from, range.to);
 
   return {
-    store: link?.store || null,
-    link: link
-      ? {
-          appRef: link.app_ref,
-          appName: link.app_name,
-          status: link.status,
-          lastSyncAt: link.last_sync_at,
-          lastError: link.last_error,
-        }
-      : null,
+    // The first store link, for single-store (iOS / Android) callers.
+    store: links[0]?.store || null,
+    link: linkView(links[0]),
+    stores,
     totals: {
       ...totals,
       changes: {
@@ -104,11 +173,12 @@ export async function appReport(db, site, range, { reviewLimit = REVIEW_LIMIT, c
         uninstalls: pct(totals.uninstalls, previous.uninstalls),
         updates: pct(totals.updates, previous.updates),
       },
-      rating: latest ? { average: latest.rating_avg, count: latest.rating_count, date: latest.date } : null,
-      activeDevices: active ? { value: active.active_devices, totalInstalls: active.total_installs, date: active.date } : null,
+      rating: combineRatings(stores.map((s) => s.rating)),
+      activeDevices,
       proceeds,
     },
     daily,
+    dailyByStore,
     countries,
     reviews: { period: { count: reviewStats?.n || 0, average: reviewStats?.avg ?? null }, recent: reviews },
     vitals: vitals?.days ? vitals : null,
@@ -117,7 +187,7 @@ export async function appReport(db, site, range, { reviewLimit = REVIEW_LIMIT, c
 
 /** App data for the agent API: the last `days` days ending at `now`, or null for other kinds. */
 export async function agentApp(db, site, { days = 28, limit = 10, now } = {}) {
-  if (site?.kind !== 'ios_app' && site?.kind !== 'android_app') return null;
+  if (!['ios_app', 'android_app', 'extension'].includes(site?.kind)) return null;
   const end = now ? new Date(now) : new Date();
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - (days - 1));
@@ -127,6 +197,14 @@ export async function agentApp(db, site, { days = 28, limit = 10, now } = {}) {
     range,
     store: r.store,
     app: r.link ? { id: r.link.appRef, name: r.link.appName, last_sync_at: r.link.lastSyncAt, note: r.link.lastError } : null,
+    // Each store on its own; for an extension listed on Chrome and the Mac App Store, totals add both.
+    stores: r.stores.map((s) => ({
+      store: s.store,
+      app: { id: s.link.appRef, name: s.link.appName, last_sync_at: s.link.lastSyncAt, note: s.link.lastError },
+      installs: s.totals.installs,
+      rating: s.rating,
+      users: s.activeDevices,
+    })),
     totals: {
       installs: r.totals.installs,
       installs_change_pct: r.totals.changes.installs,

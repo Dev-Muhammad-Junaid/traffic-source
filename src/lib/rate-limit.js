@@ -34,6 +34,8 @@ export const PROVIDERS = {
   google_play: { label: 'Google Play', dailyCap: 1000, cooldownMs: 60 * 60 * 1000 },
   // Stripe: 100 read requests/second in live mode; a sync makes a few per product.
   stripe: { label: 'Stripe', dailyCap: 2000, cooldownMs: 15 * 60 * 1000 },
+  // Public Chrome Web Store listing pages: one read per extension a day.
+  chrome_web_store: { label: 'Chrome Web Store', dailyCap: 200, cooldownMs: 60 * 60 * 1000 },
 };
 
 export class RateLimitError extends Error {

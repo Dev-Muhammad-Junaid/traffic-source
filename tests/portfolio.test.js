@@ -81,7 +81,7 @@ describe('portfolioSummary', () => {
     me = await addUser('me@test.local');
     const them = await addUser('them@test.local');
     web = await addSite(me, 'web.test');
-    ext = await addSite(me, 'ext.test', 'chrome_extension');
+    ext = await addSite(me, 'ext.test', 'extension');
     other = await addSite(them, 'theirs.test');
 
     session(web, 0);
@@ -100,7 +100,7 @@ describe('portfolioSummary', () => {
     expect(data.totals.sessions).toBe(4); // 3 web (PK excluded) + 1 extension
     expect(data.totals.prev_sessions).toBe(1);
     expect(data.totals.change_pct).toBe(300);
-    expect(data.kinds).toEqual({ all: 2, website: 1, chrome_extension: 1 });
+    expect(data.kinds).toEqual({ all: 2, website: 1, extension: 1 });
     expect(data.daily).toHaveLength(7);
     expect(data.daily.reduce((n, d) => n + d.sessions, 0)).toBe(4);
   });
@@ -121,7 +121,7 @@ describe('portfolioSummary', () => {
   });
 
   it('filters by kind, channel and country', async () => {
-    const ext7 = await portfolioSummary(client, me, { period: '7d', kind: 'chrome_extension', now: NOW });
+    const ext7 = await portfolioSummary(client, me, { period: '7d', kind: 'extension', now: NOW });
     expect(ext7.products.map((p) => p.id)).toEqual([ext]);
     expect(ext7.totals.sessions).toBe(1);
     expect(ext7.kinds.all).toBe(2); // chip counts ignore the kind filter
@@ -197,7 +197,8 @@ describe('PUT /api/sites/:id kind', () => {
     let call = mockReqRes({ method: 'PUT', query: { id: String(id) }, body: { kind: 'chrome_extension' } });
     await siteHandler(call.req, call.res);
     expect(call.res.statusCode).toBe(200);
-    expect(call.res.body.site.kind).toBe('chrome_extension');
+    // The old name is still accepted and stored as the new one.
+    expect(call.res.body.site.kind).toBe('extension');
 
     call = mockReqRes({ method: 'PUT', query: { id: String(id) }, body: { kind: 'spaceship' } });
     await siteHandler(call.req, call.res);
