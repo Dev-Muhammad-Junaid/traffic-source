@@ -1450,3 +1450,151 @@ html[data-theme='dark'] {
 .sp-main {
     padding-bottom: 72px;
 }
+
+// Products page: long addresses stay on one line.
+.sp-product-address {
+    max-width: 46ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sp-head-sub span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 60ch;
+}
+
+// Setup checklist (Overview and Settings).
+.sp-setup {
+    border: 1px solid var(--rule-table);
+    background: var(--surface-raised);
+    padding: 20px 24px;
+    margin: 0 0 24px;
+}
+
+.sp-setup-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.sp-setup-title {
+    font: 26px/1.15 var(--font-display);
+    letter-spacing: -0.02em;
+    margin: 4px 0 0;
+    color: var(--ink);
+}
+
+.sp-setup-progress {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+}
+
+.sp-setup-bar {
+    height: 4px;
+    background: var(--surface-sunk);
+    margin: 14px 0 6px;
+
+    span {
+        display: block;
+        height: 100%;
+        background: var(--ink);
+    }
+}
+
+.sp-setup-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li {
+        display: flex;
+        gap: 14px;
+        padding: 14px 0;
+        border-top: 1px solid var(--rule-table);
+
+        &:first-child {
+            border-top: 0;
+        }
+    }
+
+    li.is-done .sp-setup-step {
+        color: var(--text-muted);
+    }
+}
+
+.sp-setup-mark {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--rule-table);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+
+    .is-done & {
+        background: var(--ink);
+        color: var(--surface);
+        border-color: var(--ink);
+    }
+}
+
+.sp-setup-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.sp-setup-step {
+    font-size: 15px;
+
+    a {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+}
+
+.sp-setup-detail {
+    font-size: 13px;
+    margin-top: 2px;
+    line-height: 1.45;
+}
+
+.sp-setup-code {
+    margin: 10px 0;
+    padding: 12px 14px;
+    background: var(--surface-sunk);
+    font-size: 12px;
+    overflow-x: auto;
+    white-space: pre;
+}
+
+.sp-setup-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sp-setup-check {
+    margin: 10px 0 0;
+    font-size: 13px;
+
+    &.is-ok {
+        color: var(--up);
+    }
+
+    &.is-bad {
+        color: var(--down);
+    }
+}
+
+.sp-setup-wrap {
+    padding: 24px 0 0;
+}

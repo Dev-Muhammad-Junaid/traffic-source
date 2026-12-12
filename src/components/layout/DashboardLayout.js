@@ -8,7 +8,11 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useSites } from '@/hooks/useSites';
 import { APP_NAME } from '@/lib/brand';
 import BrandMark from '@/components/ui/BrandMark';
-import { SITE_KINDS } from '@/lib/site-kinds';
+import { SITE_KINDS, displayAddress } from '@/lib/site-kinds';
+import { faviconHost } from '@/components/ui/ProductIcon';
+
+// Products whose address is a store page: its favicon would be the store's.
+const STORE_KINDS = ['extension', 'ios_app', 'android_app'];
 
 export const PERIODS = [
   { value: '24h', label: '1D', long: 'Last 24 hours' },
@@ -206,15 +210,17 @@ function ProductHead({ siteId, name, domain, kind, tab }) {
           </div>
           <h1 className="sp-display">{name || ' '}</h1>
           {domain && (
-            <div className="sp-head-sub sp-meta">
-              <img
-                src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
-                alt=""
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
-              <span>{domain}</span>
+            <div className="sp-head-sub sp-meta" title={domain}>
+              {faviconHost(domain) && !STORE_KINDS.includes(kind) && (
+                <img
+                  src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(faviconHost(domain))}&sz=64`}
+                  alt=""
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              )}
+              <span>{displayAddress(domain)}</span>
             </div>
           )}
         </div>
