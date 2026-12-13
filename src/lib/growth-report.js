@@ -30,6 +30,7 @@ function addDays(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 
+const signedPct = (n) => (n == null ? 'n/a' : `${n > 0 ? '+' : ''}${n}%`);
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : a ? null : 0);
 const parseJson = (s, fallback) => {
   try {
@@ -298,7 +299,7 @@ export function buildDigest({ search, index, checks, ai, links }) {
     const rolling = search.updates.find((u) => !u.ends_at);
     if (rolling) add('info', 'search', `${rolling.title} is rolling out. Expect movement until it ends.`);
     for (const u of search.updates.filter((x) => x.verdict === 'hit').slice(0, 2)) {
-      add('bad', 'search', `${u.title}: clicks ${u.impact.clicks_pct ?? '—'}%, impressions ${u.impact.impressions_pct ?? '—'}% after it.`);
+      add('bad', 'search', `${u.title}: clicks ${signedPct(u.impact.clicks_pct)}, impressions ${signedPct(u.impact.impressions_pct)} after it.`);
     }
     if (search.pages.decaying.length) add('bad', 'search', `${search.pages.decaying.length} page${search.pages.decaying.length === 1 ? ' is' : 's are'} losing search traffic. Top: ${search.pages.decaying[0].page}`);
     if (search.cannibalization.length) add('info', 'search', `${search.cannibalization.length} keyword${search.cannibalization.length === 1 ? ' has' : 's have'} two or more of your pages competing.`);

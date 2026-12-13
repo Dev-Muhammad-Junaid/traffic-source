@@ -267,7 +267,7 @@ function Sources({ data, go }) {
 }
 
 function UpdateTable({ updates }) {
-  const verdict = { hit: ['bad', 'Dropped'], gain: ['good', 'Gained'], steady: ['info', 'Steady'] };
+  const verdict = { hit: ['bad', 'Dropped'], gain: ['good', 'Gained'], steady: ['info', 'Steady'], mixed: ['info', 'Mixed'] };
   return (
     <div style={{ marginTop: 16 }}>
       <Table
@@ -275,7 +275,13 @@ function UpdateTable({ updates }) {
         cols={[
           { key: 'title', label: 'Google update', render: (u) => <a className="sp-link" href={u.url} target="_blank" rel="noreferrer">{u.title}</a> },
           { key: 'dates', label: 'Dates', render: (u) => `${day(u.begins_at)} – ${u.ends_at ? day(u.ends_at) : 'rolling out'}` },
-          { key: 'clicks', label: 'Clicks/day', num: true, render: (u) => (u.impact?.status === 'ok' ? signedPct(u.impact.clicks_pct) : '—') },
+          {
+            key: 'clicks',
+            label: 'Clicks/day',
+            num: true,
+            render: (u) =>
+              u.impact?.status !== 'ok' ? '—' : u.impact.before.clicks_per_day < 2 ? <span className="sp-muted" title="Under two clicks a day before the update: too few to judge">{signedPct(u.impact.clicks_pct)}*</span> : signedPct(u.impact.clicks_pct),
+          },
           { key: 'impr', label: 'Impressions/day', num: true, render: (u) => (u.impact?.status === 'ok' ? signedPct(u.impact.impressions_pct) : '—') },
           { key: 'pos', label: 'Rankings', num: true, render: (u) => (u.impact?.status === 'ok' ? positionMove(u.impact.position_change) : '—') },
           {
@@ -293,7 +299,7 @@ function UpdateTable({ updates }) {
       />
       <p className="sp-meta sp-muted" style={{ marginTop: 10 }}>
         Daily averages for the 14 days before an update against the 14 days after it ends (or since it began, while it rolls out). Rankings show how many places the
-        average position moved. Updates before your Search Console history starts show as not enough data.
+        average position moved. * Under two clicks a day before: too few to judge, so impressions decide the effect. Mixed means clicks and impressions moved opposite ways. Updates before your Search Console history starts show as not enough data.
       </p>
     </div>
   );

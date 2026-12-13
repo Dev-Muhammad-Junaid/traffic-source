@@ -289,14 +289,21 @@ export function updateImpact(totals, update, { windowDays = 14 } = {}) {
   };
 }
 
-/** A short verdict a person can act on. */
+/**
+ * A short verdict a person can act on. Clicks count only when there were at
+ * least two a day before (fewer is noise); impressions always count. When
+ * the two move in opposite directions by 20% or more, the update is "mixed".
+ */
 export function impactVerdict(impact) {
   if (!impact || impact.status !== 'ok') return null;
-  const c = impact.clicks_pct;
-  const i = impact.impressions_pct;
-  const signal = c != null && impact.before.clicks_per_day >= 2 ? c : i;
-  if (signal == null) return null;
-  if (signal <= -20) return 'hit';
-  if (signal >= 20) return 'gain';
+  const signals = [];
+  if (impact.clicks_pct != null && impact.before.clicks_per_day >= 2) signals.push(impact.clicks_pct);
+  if (impact.impressions_pct != null) signals.push(impact.impressions_pct);
+  if (!signals.length) return null;
+  const down = Math.min(...signals) <= -20;
+  const up = Math.max(...signals) >= 20;
+  if (down && up) return 'mixed';
+  if (down) return 'hit';
+  if (up) return 'gain';
   return 'steady';
 }
