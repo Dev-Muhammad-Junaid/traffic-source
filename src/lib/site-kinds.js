@@ -20,7 +20,23 @@ export function normalizeSiteKind(value) {
  * A product's address as people read it. Store links are long, so they show
  * as the store and the listing's name: "Chrome Web Store · distract".
  */
-export function displayAddress(domain) {
+export function displayAddress(domain, { kind, stores } = {}) {
+  const base = storeAddress(domain);
+  // An extension on both stores lists both: "Chrome + Safari · distract".
+  const linked = EXTENSION_STORES.filter(([store]) => (stores || []).includes(store));
+  if (kind === 'extension' && linked.length > 1) {
+    const label = base.includes(' · ') ? base.slice(base.indexOf(' · ') + 3) : base;
+    return `${linked.map(([, name]) => name).join(' + ')} · ${label}`;
+  }
+  return base;
+}
+
+const EXTENSION_STORES = [
+  ['chrome_web_store', 'Chrome'],
+  ['app_store', 'Safari'],
+];
+
+function storeAddress(domain) {
   const raw = String(domain || '').trim();
   if (!raw) return '';
   let url;

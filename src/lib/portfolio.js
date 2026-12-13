@@ -219,13 +219,15 @@ export async function portfolioSummary(db, userId, opts = {}) {
   const iconRows = await db
     .prepare(
       `SELECT l.site_id, l.store, l.icon_url FROM app_links l JOIN sites s ON s.id = l.site_id
-       WHERE s.user_id = ? AND l.icon_url IS NOT NULL`
+       WHERE s.user_id = ?`
     )
     .all(userId);
   const STORE_ORDER = ['chrome_web_store', 'app_store', 'google_play'];
   const iconBySite = new Map();
+  const storesBySite = new Map();
   for (const r of iconRows.sort((a, b) => STORE_ORDER.indexOf(a.store) - STORE_ORDER.indexOf(b.store))) {
-    if (!iconBySite.has(r.site_id)) iconBySite.set(r.site_id, r.icon_url);
+    if (r.icon_url && !iconBySite.has(r.site_id)) iconBySite.set(r.site_id, r.icon_url);
+    storesBySite.set(r.site_id, [...(storesBySite.get(r.site_id) || []), r.store]);
   }
 
   const names = new Map(sites.map((s) => [s.id, s.name]));
@@ -246,6 +248,7 @@ export async function portfolioSummary(db, userId, opts = {}) {
       kind_label: SITE_KINDS[kindKeyForSite] || 'Website',
       // A store icon if one is known; otherwise the page shows the domain's favicon.
       icon_url: iconBySite.get(s.id) || null,
+      stores: storesBySite.get(s.id) || [],
       sessions,
       prev_sessions: prevSessions,
       change_pct: w.previous ? pctChange(sessions, prevSessions) : null,

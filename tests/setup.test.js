@@ -124,6 +124,13 @@ describe('product address', () => {
     expect(displayAddress('cal.com/mjunaid')).toBe('cal.com/mjunaid');
     expect(displayAddress('com.example.app')).toBe('com.example.app');
   });
+
+  it('lists both stores for an extension on Chrome and Safari', () => {
+    const cws = 'chromewebstore.google.com/detail/distract/moeigibfnnfbflpaodpmgigndfkkgbjo';
+    expect(displayAddress(cws, { kind: 'extension', stores: ['app_store', 'chrome_web_store'] })).toBe('Chrome + Safari · distract');
+    expect(displayAddress(cws, { kind: 'extension', stores: ['chrome_web_store'] })).toBe('Chrome Web Store · distract');
+    expect(displayAddress('apps.apple.com/app/id6833135509', { kind: 'ios_app', stores: ['app_store'] })).toBe('App Store · id 6833135509');
+  });
 });
 
 describe('Products page status for products without visits', () => {

@@ -37,8 +37,17 @@ export default withAuth(async function handler(req, res) {
         }
       }
 
+      // The stores each app or extension is linked to, so an extension on
+      // Chrome and Safari can say so under its name.
+      const storesBySite = {};
+      const links = await db
+        .prepare('SELECT l.site_id, l.store FROM app_links l JOIN sites s ON s.id = l.site_id WHERE s.user_id = ?')
+        .all(req.user.userId);
+      for (const l of links) (storesBySite[l.site_id] ||= []).push(l.store);
+
       const enriched = sites.map((s) => ({
         ...s,
+        stores: storesBySite[s.id] || [],
         hourly: hourlyMap[s.id] || [],
       }));
 
