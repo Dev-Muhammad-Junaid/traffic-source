@@ -32,14 +32,19 @@ const DEVICES = [
   { value: 'tablet', label: 'Tablet' },
 ];
 
-// What a product with no visits yet needs next, by kind.
-const SETUP_HINT = {
-  website: 'No visits yet: check the snippet',
-  cal_link: 'Create the booking link',
-  ios_app: 'Connect App Store Connect',
-  android_app: 'Connect Google Play',
-  extension: 'Add its store listings',
-};
+/** The last column for a product without visits in the period. */
+function statusText(p) {
+  if (p.store) {
+    if (!p.store.has_data) return 'Linked · no store data yet';
+    const parts = [];
+    if (p.store.users != null) parts.push(`${fmt(p.store.users)} users`);
+    if (p.store.rating) parts.push(`★ ${p.store.rating.average} (${fmt(p.store.rating.count || 0)})`);
+    if (p.store.downloads) parts.push(`${fmt(p.store.downloads)} downloads`);
+    return parts.join(' · ') || 'Synced · no downloads in this period';
+  }
+  if (p.kind === 'cal_link') return p.bookings ? `${fmt(p.bookings)} booking${p.bookings === 1 ? '' : 's'}` : 'Connected · no bookings in this period';
+  return 'No visits in this period';
+}
 
 // What to type in "Add product" for each kind.
 const KIND_HINTS = {
@@ -569,10 +574,12 @@ function ProductRow({ p, compare, onOpen }) {
       <td className="sp-meta is-num">{p.ai_sessions || (noData ? '—' : 0)}</td>
       <td className="sp-meta is-num">{noData ? '—' : `${p.bounce_rate}%`}</td>
       <td>
-        {noData ? (
-          <Link className="sp-link" href={`/analytics/${p.id}`} onClick={(e) => e.stopPropagation()}>
-            {SETUP_HINT[p.kind] || 'Set up tracking'} &gt;&gt;&gt;
+        {noData && p.setup && !p.setup.complete && p.setup.next ? (
+          <Link className="sp-link" href={p.setup.next.href || `/analytics/${p.id}`} onClick={(e) => e.stopPropagation()}>
+            {p.setup.next.status === 'waiting' ? `Waiting: ${p.setup.next.title}` : p.setup.next.title} &gt;&gt;&gt;
           </Link>
+        ) : noData ? (
+          <span className="sp-meta">{statusText(p)}</span>
         ) : (
           p.top_channels.map((c) => `${c.name} ${Math.round(c.share_pct)}%`).join(' · ')
         )}
