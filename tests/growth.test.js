@@ -117,6 +117,12 @@ describe('search growth analysis', () => {
     expect(impact).toMatchObject({ status: 'ok', clicks_pct: -50, impressions_pct: -25, position_change: 2 });
     expect(search.impactVerdict(impact)).toBe('hit');
     expect(search.updateImpact(totals, { begins_at: '2026-11-28T00:00:00Z', ends_at: null }).status).toBe('no_data');
+    const base = { status: 'ok', before: { clicks_per_day: 4 } };
+    expect(search.impactVerdict({ ...base, clicks_pct: -67, impressions_pct: 22 })).toBe('mixed');
+    expect(search.impactVerdict({ ...base, clicks_pct: -6, impressions_pct: 39 })).toBe('gain');
+    expect(search.impactVerdict({ ...base, clicks_pct: 5, impressions_pct: -10 })).toBe('steady');
+    // Under two clicks a day, clicks are noise and only impressions decide.
+    expect(search.impactVerdict({ status: 'ok', before: { clicks_per_day: 1 }, clicks_pct: -75, impressions_pct: 51 })).toBe('gain');
   });
 
   it('names update kinds', () => {
