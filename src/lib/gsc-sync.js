@@ -44,6 +44,7 @@ const SQL_UPSERT_DEVICE = `
 const GSC_LAG_DAYS = 2;
 // How far back a backfill reaches. Rows older than this are pruned after each sync.
 const RETENTION_DAYS = 90;
+export const TOTALS_RETENTION_DAYS = 490;
 // A sync that has been marked 'syncing' for longer than this is treated as dead,
 // not in-flight. Without this a crashed run would block the site forever.
 const STALE_SYNC_MINUTES = 20;
@@ -174,7 +175,9 @@ export async function syncSite(siteId, { backfill = false } = {}) {
     await db.batch([
       { sql: `DELETE FROM gsc_daily WHERE site_id = ? AND date < date('now','-${RETENTION_DAYS} days')`, params: [siteId] },
       { sql: `DELETE FROM gsc_daily_pages WHERE site_id = ? AND date < date('now','-${RETENTION_DAYS} days')`, params: [siteId] },
-      { sql: `DELETE FROM gsc_daily_totals WHERE site_id = ? AND date < date('now','-${RETENTION_DAYS} days')`, params: [siteId] },
+      // Daily totals are one row a day, so they keep 16 months (what Search
+      // Console itself keeps) for the Growth tab's Google update history.
+      { sql: `DELETE FROM gsc_daily_totals WHERE site_id = ? AND date < date('now','-${TOTALS_RETENTION_DAYS} days')`, params: [siteId] },
       { sql: `DELETE FROM gsc_daily_countries WHERE site_id = ? AND date < date('now','-${RETENTION_DAYS} days')`, params: [siteId] },
       { sql: `DELETE FROM gsc_daily_devices WHERE site_id = ? AND date < date('now','-${RETENTION_DAYS} days')`, params: [siteId] },
     ]);

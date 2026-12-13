@@ -97,7 +97,7 @@ const BING_TIMEOUT_MS = 15000;
  * Timeout errors use a fixed sentence. Some runtimes put that URL in the
  * thrown message, and copying it would log the key.
  */
-export async function bingGet(method, params = {}, timeoutMs = BING_TIMEOUT_MS) {
+export async function bingGet(method, params = {}, timeoutMs = BING_TIMEOUT_MS, { raw = false } = {}) {
   const apiKey = params.apikey || await getBingApiKey();
   if (!apiKey) throw new Error('Bing Webmaster API key is not configured');
   const url = new URL(`${BASE}/${method}`);
@@ -137,6 +137,7 @@ export async function bingGet(method, params = {}, timeoutMs = BING_TIMEOUT_MS) 
   const data = await res.json().catch(() => ({}));
   if (res.ok && !data.ErrorCode) {
     const rows = data.d;
+    if (raw) return rows ?? null;
     return Array.isArray(rows) ? rows : [];
   }
   const message = data.Message || `Bing ${method} failed (${res.status})`;

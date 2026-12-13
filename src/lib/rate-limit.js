@@ -36,6 +36,21 @@ export const PROVIDERS = {
   stripe: { label: 'Stripe', dailyCap: 2000, cooldownMs: 15 * 60 * 1000 },
   // Public Chrome Web Store listing pages: one read per extension a day.
   chrome_web_store: { label: 'Chrome Web Store', dailyCap: 200, cooldownMs: 60 * 60 * 1000 },
+  // Growth: URL Inspection allows 2,000 calls a day and 600 a minute per property.
+  gsc_inspect: { label: 'URL Inspection', dailyCap: 600, cooldownMs: 60 * 60 * 1000 },
+  // Your own sites' robots.txt, sitemaps and pages, and listing pages.
+  site_fetch: { label: 'Site checks', dailyCap: 2000, cooldownMs: 15 * 60 * 1000 },
+  // PageSpeed Insights: 25,000 a day with a key; far fewer without one.
+  pagespeed: { label: 'PageSpeed Insights', dailyCap: 100, cooldownMs: 60 * 60 * 1000 },
+  // Google Search Status Dashboard feed of ranking updates.
+  google_status: { label: 'Google Search Status', dailyCap: 50, cooldownMs: 60 * 60 * 1000 },
+  // AI answer tracking: each call is a paid search-backed answer, so caps are low.
+  anthropic: { label: 'Claude', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
+  openai: { label: 'ChatGPT (OpenAI API)', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
+  perplexity: { label: 'Perplexity', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
+  gemini: { label: 'Gemini', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
+  // Open PageRank: a free domain authority score.
+  openpagerank: { label: 'Open PageRank', dailyCap: 50, cooldownMs: 60 * 60 * 1000 },
 };
 
 export class RateLimitError extends Error {
