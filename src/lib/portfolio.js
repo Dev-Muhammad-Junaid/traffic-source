@@ -8,6 +8,8 @@ import { buildFilter, pctChange, round } from './agent-data';
 import { channelSql, aiAssistantSql } from './channels';
 import { fillDailySeries } from './session-filters';
 import { SITE_KINDS } from './site-kinds';
+import { setupChecklist } from './setup';
+import { combineRatings } from './app-report';
 
 export const PORTFOLIO_PERIODS = { '24h': 1, '7d': 7, '30d': 30, '90d': 90, '12m': 365 };
 export const COMPARE_MODES = ['previous', 'year', 'none'];
@@ -266,6 +268,7 @@ export async function portfolioSummary(db, userId, opts = {}) {
       created_at: s.created_at,
     };
   });
+  await addProductStatus(db, products, w.current);
   products.sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name));
 
   const sum = (key) => products.reduce((acc, p) => acc + (p[key] || 0), 0);
@@ -342,4 +345,50 @@ export function portfolioParams(query = {}) {
     excludeInternal: !(ex === '0' || ex === 'false' || ex === 'no'),
     filters,
   };
+}
+
+const STORE_KINDS = ['extension', 'ios_app', 'android_app'];
+
+/**
+ * What the Products page says for products without visits in the period:
+ * the next setup step if one is left, otherwise their own numbers (store
+ * users, rating and downloads; booking count). A product with no visits is
+ * not "not set up": an app or extension has no website visits at all.
+ */
+async function addProductStatus(db, products, window) {
+  const end = `${window.to} 23:59:59`;
+  for (const p of products) {
+    if (p.status === 'tracking') continue;
+    const site = await db.prepare('SELECT * FROM sites WHERE id = ?').get(p.id);
+    const s = await setupChecklist(db, site);
+    p.setup = {
+      complete: s.complete,
+      done: s.done,
+      total: s.total,
+      next: s.next ? { title: s.next.title, href: s.next.href, status: s.next.status } : null,
+    };
+
+    if (STORE_KINDS.includes(p.kind)) {
+      const rows = await db
+        .prepare('SELECT store, date, installs, active_devices, rating_avg, rating_count FROM app_daily WHERE site_id = ? ORDER BY date')
+        .all(p.id);
+      const latest = (store, key) => [...rows].reverse().find((r) => r.store === store && r[key] != null);
+      const stores = [...new Set(rows.map((r) => r.store))];
+      const users = stores.map((st) => latest(st, 'active_devices')).filter(Boolean);
+      const rating = combineRatings(
+        stores.map((st) => latest(st, 'rating_avg')).filter(Boolean).map((r) => ({ average: r.rating_avg, count: r.rating_count, date: r.date }))
+      );
+      p.store = {
+        has_data: rows.length > 0,
+        users: users.length ? users.reduce((n, r) => n + r.active_devices, 0) : null,
+        downloads: rows.filter((r) => r.date >= window.from && r.date <= window.to).reduce((n, r) => n + (r.installs || 0), 0),
+        rating,
+      };
+    } else if (p.kind === 'cal_link') {
+      const b = await db
+        .prepare('SELECT COUNT(*) AS n FROM cal_bookings WHERE site_id = ? AND rescheduled_from IS NULL AND created_at BETWEEN ? AND ?')
+        .get(p.id, window.from, end);
+      p.bookings = b?.n || 0;
+    }
+  }
 }

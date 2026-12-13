@@ -125,3 +125,31 @@ describe('product address', () => {
     expect(displayAddress('com.example.app')).toBe('com.example.app');
   });
 });
+
+describe('Products page status for products without visits', () => {
+  beforeEach(() => {
+    client = createTestDb();
+  });
+
+  it('shows store numbers for a set-up extension, and the next step for one that is not', async () => {
+    const { portfolioSummary } = await import('@/lib/portfolio');
+    const { userId, siteId } = await seedUserAndSite(client, { domain: 'chromewebstore.google.com/detail/x/moeigibfnnfbflpaodpmgigndfkkgbjo', kind: 'extension' });
+    await client
+      .prepare("INSERT INTO app_links (site_id, store, app_ref, status, last_sync_at) VALUES (?, 'chrome_web_store', 'moeigibfnnfbflpaodpmgigndfkkgbjo', 'active', datetime('now'))")
+      .run(siteId);
+    await client
+      .prepare("INSERT INTO app_daily (site_id, store, date, active_devices, rating_avg, rating_count) VALUES (?, 'chrome_web_store', '2026-12-12', 31, 5, 2)")
+      .run(siteId);
+    const cal = await client.prepare("INSERT INTO sites (user_id, domain, name, kind) VALUES (?, 'cal.com/jd', 'Cal', 'cal_link')").run(userId);
+    await client.prepare("INSERT INTO cal_links (site_id, slug, target_url, webhook_secret) VALUES (?, 'jd', 'https://cal.com/jd', 'x')").run(cal.lastInsertRowid);
+
+    const out = await portfolioSummary(client, userId, { period: '30d', now: new Date('2026-12-13T12:00:00Z') });
+    const ext = out.products.find((p) => p.id === siteId);
+    expect(ext.setup).toMatchObject({ complete: true, next: null });
+    expect(ext.store).toMatchObject({ has_data: true, users: 31, rating: { average: 5, count: 2 } });
+
+    const c = out.products.find((p) => p.id === Number(cal.lastInsertRowid));
+    expect(c.setup).toMatchObject({ complete: false, next: { title: 'Connect the Cal.com webhook', status: 'waiting' } });
+    expect(c.bookings).toBe(0);
+  });
+});
