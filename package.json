@@ -21,6 +21,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@aws-sdk/client-s3": "^3.1029.0",
     "@opennextjs/aws": "^4.0.2",
     "bcryptjs": "^3.0.3",

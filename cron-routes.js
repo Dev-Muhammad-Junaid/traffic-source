@@ -14,7 +14,8 @@ export const CRON_ROUTES = {
 	// Bing keyword and page stats refresh weekly. A daily pull is enough.
 	"15 4 * * *": ["/api/cron/bing-sync"],
 	// Google Analytics 4 daily reports. GA4 finishes processing a day within ~24h.
-	"45 5 * * *": ["/api/cron/ga4-sync"],
+	// Then Growth: Google updates, site checks, index, links, listings, AI prompts.
+	"45 5 * * *": ["/api/cron/ga4-sync", "/api/cron/growth-sync"],
 	// App Store and Google Play. Apple's daily sales report is ready by ~8am
 	// Pacific (16:00 UTC); Play Console files land a few days late anyway.
 	"30 17 * * *": ["/api/cron/apps-sync"],

@@ -29,6 +29,8 @@ const TABS = [
   { key: 'overview', label: 'Overview', href: '' },
   { key: 'bookings', label: 'Bookings', href: '/bookings', kinds: ['cal_link'] },
   { key: 'store', label: 'Store', href: '/store', kinds: ['ios_app', 'android_app', 'extension'] },
+  // SEO, AEO and GEO. Fixed 28-day windows, so no date picker.
+  { key: 'growth', label: 'Growth', href: '/growth', noDates: true },
   { key: 'conversions', label: 'Conversions', href: '/conversions', custom: true, kinds: WEB },
   { key: 'affiliates', label: 'Affiliates', href: '/affiliates', custom: true, kinds: WEB },
   { key: 'gsc', label: 'Search Console', href: '/gsc', kinds: WEB },

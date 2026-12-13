@@ -28,6 +28,7 @@ export default withAgentToken(async function handler(req, res) {
       '/api/agent/search': `Search Console and Bing detail: queries, pages, opportunities, winners, losers, countries, devices, crawl. Params: days (default 28), limit.`,
       ...(isApp ? { '/api/agent/app': 'App store data: installs vs previous period, re-downloads, updates, uninstalls, in-app purchases, refunds, proceeds by currency, rating, active devices, installs by country, recent reviews, crash and ANR rates (Android), daily series. Params: days (default 28), limit.' } : {}),
       ...(site.kind === 'cal_link' ? { '/api/agent/bookings': 'Cal.com bookings: short-link clicks, bookings, cancellations, click-to-booking rate, bookings by channel, recent bookings. Params: days (default 28), limit.' } : {}),
+      '/api/agent/growth': 'SEO, AEO and GEO growth: what changed this week, Google ranking updates and their impact, branded vs non-branded clicks, keywords by ranking band, decaying pages, cannibalization, index coverage, technical and AI-crawler checks, AI answer mentions and citations, AI referrals, backlinks, authority and listings.',
       '/api/agent/ga4': `Google Analytics 4: totals vs previous period, channels, sources, AI-assistant sessions, top and landing pages, daily series. Params: days (default 28), limit.`,
     },
     filters: {

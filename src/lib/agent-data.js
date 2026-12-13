@@ -241,7 +241,7 @@ export async function trafficSummary(db, siteId, { days = 7, limit = 10, exclude
  * totals vs the previous window, per assistant, and the pages they land on.
  * This is the AEO/GEO view: which answers cite the site, and where they send people.
  */
-async function aiAssistantSummary(db, siteId, current, previous, { limit, f }) {
+export async function aiAssistantSummary(db, siteId, current, previous, { limit, f }) {
   const ai = aiAssistantSql();
   const where = `site_id = ? AND started_at >= ? AND started_at < ?${f.sql} AND ${ai} IS NOT NULL`;
   const count = async (win) =>
