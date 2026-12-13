@@ -83,7 +83,7 @@ export default function DashboardLayout({ children, siteId, siteName, siteDomain
           ) : (
             <>
               {siteId ? (
-                <ProductHead siteId={siteId} name={name} domain={domain} kind={site?.kind} tab={tab} />
+                <ProductHead siteId={siteId} name={name} domain={domain} kind={site?.kind} stores={site?.stores} tab={tab} />
               ) : (
                 (title || kicker) && (
                   <div className="sp-row sp-head">
@@ -172,7 +172,7 @@ function Nav({ siteId, sites }) {
   );
 }
 
-function ProductHead({ siteId, name, domain, kind, tab }) {
+function ProductHead({ siteId, name, domain, kind, stores, tab }) {
   const { period, setPeriod, customRange, setCustomRange } = useDateRange();
   const showDates = !tab?.noDates;
   const allowCustom = tab?.key === 'overview' || tab?.custom;
@@ -220,7 +220,7 @@ function ProductHead({ siteId, name, domain, kind, tab }) {
                   }}
                 />
               )}
-              <span>{displayAddress(domain)}</span>
+              <span>{displayAddress(domain, { kind, stores })}</span>
             </div>
           )}
         </div>

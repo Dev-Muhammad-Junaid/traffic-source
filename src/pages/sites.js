@@ -169,7 +169,7 @@ function PortfolioSheet({ onLive }) {
     if (!data) return [];
     const q = search.trim().toLowerCase();
     const rows = q
-      ? data.products.filter((p) => `${p.name} ${p.domain} ${displayAddress(p.domain)} ${p.kind_label}`.toLowerCase().includes(q))
+      ? data.products.filter((p) => `${p.name} ${p.domain} ${displayAddress(p.domain, p)} ${p.kind_label}`.toLowerCase().includes(q))
       : [...data.products];
     const dir = sort.dir === 'asc' ? 1 : -1;
     rows.sort((a, b) => {
@@ -558,7 +558,7 @@ function ProductRow({ p, compare, onOpen }) {
               {p.name}
             </Link>
             <div className="sp-meta sp-muted sp-product-address" style={{ fontSize: 12 }} title={p.domain}>
-              {displayAddress(p.domain)}
+              {displayAddress(p.domain, p)}
             </div>
           </div>
         </div>
