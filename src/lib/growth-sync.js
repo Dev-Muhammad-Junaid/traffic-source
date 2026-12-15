@@ -12,7 +12,7 @@ import { TOTALS_RETENTION_DAYS } from './gsc-sync';
 import { classifyUpdate, defaultBrandTerms, parseTerms, parseCompetitors } from './growth-search';
 import { runSiteChecks, siteOrigin } from './growth-checks';
 import { refreshIndexUrls, inspectBatch } from './growth-index';
-import { fetchBingBacklinks, storeBacklinks, fetchAhrefsDr, fetchOpenPageRank, checkListing, domainOf } from './growth-links';
+import { fetchBingBacklinks, storeBacklinks, fetchAhrefsDr, checkListing, domainOf } from './growth-links';
 import { autoLinkProducts } from './auto-link';
 import { getGrowthKeys, connectedEngines, askEngine, analyzeAnswer, identifiersFor, ENGINES, RERUN_DAYS } from './ai-visibility';
 
@@ -168,17 +168,6 @@ export async function runLinksStep(db, site, keys, { deadline = Infinity } = {})
       notes.push(`Bing links: ${err.message}`);
     }
   }
-  let pageRank = null;
-  let oprDomains = null;
-  if (keys.growth_openpagerank_key) {
-    try {
-      const r = (await fetchOpenPageRank([host], keys.growth_openpagerank_key))[host];
-      pageRank = r?.page_rank ?? null;
-      oprDomains = r?.referring_domains ?? null;
-    } catch (err) {
-      notes.push(`Open PageRank: ${err.message}`);
-    }
-  }
   let dr = null;
   if (keys.growth_ahrefs_key) {
     try {
@@ -195,13 +184,12 @@ export async function runLinksStep(db, site, keys, { deadline = Infinity } = {})
     .get(site.id);
   await db
     .prepare(
-      `INSERT INTO authority_daily (site_id, date, referring_domains, backlinks, linked_pages, page_rank, opr_referring_domains, domain_rating)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO authority_daily (site_id, date, referring_domains, backlinks, linked_pages, domain_rating)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(site_id, date) DO UPDATE SET referring_domains = excluded.referring_domains, backlinks = excluded.backlinks,
-         linked_pages = excluded.linked_pages, page_rank = excluded.page_rank, opr_referring_domains = excluded.opr_referring_domains,
-         domain_rating = excluded.domain_rating`
+         linked_pages = excluded.linked_pages, domain_rating = excluded.domain_rating`
     )
-    .run(site.id, today(), bing ? stats.domains : null, bing ? stats.backlinks : null, bing ? stats.pages : null, pageRank, oprDomains, dr);
+    .run(site.id, today(), bing ? stats.domains : null, bing ? stats.backlinks : null, bing ? stats.pages : null, dr);
   return { notes };
 }
 

@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { withAuth } from '@/lib/withAuth';
 import { getGrowthKeys, saveGrowthKey, GROWTH_KEY_NAMES } from '@/lib/ai-visibility';
-import { fetchAhrefsDr, fetchOpenPageRank } from '@/lib/growth-links';
+import { fetchAhrefsDr } from '@/lib/growth-links';
 
 const mask = (s) => (s && s.length > 10 ? `${s.slice(0, 4)}…${s.slice(-4)}` : '••••');
 
@@ -22,8 +22,6 @@ async function verify(name, value) {
     }
   } else if (name === 'growth_ahrefs_key') {
     await fetchAhrefsDr('ahrefs.com', value);
-  } else if (name === 'growth_openpagerank_key') {
-    await fetchOpenPageRank(['example.com'], value);
   }
 }
 

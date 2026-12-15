@@ -20,7 +20,6 @@ const KEYS = [
     items: [
       { name: 'growth_pagespeed_key', label: 'PageSpeed Insights', help: 'Free Google Cloud API key with the PageSpeed Insights API enabled.', href: 'https://developers.google.com/speed/docs/insights/v5/get-started#APIKey' },
       { name: 'growth_ahrefs_key', label: 'Ahrefs (free Domain Rating)', help: 'Free API key for Ahrefs’ public Domain Rating endpoint. No paid plan needed.', href: 'https://docs.ahrefs.com/en/api/reference/public' },
-      { name: 'growth_openpagerank_key', label: 'Open PageRank', help: 'Free key from Keywords Everywhere: a 0–10 authority score and referring domains, 30,000 domains a month.', href: 'https://keywordseverywhere.com/account/openpagerank' },
     ],
   },
 ];

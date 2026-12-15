@@ -49,8 +49,6 @@ export const PROVIDERS = {
   openai: { label: 'ChatGPT (OpenAI API)', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
   perplexity: { label: 'Perplexity', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
   gemini: { label: 'Gemini', dailyCap: 150, cooldownMs: 30 * 60 * 1000 },
-  // Open PageRank: a free domain authority score.
-  openpagerank: { label: 'Open PageRank', dailyCap: 50, cooldownMs: 60 * 60 * 1000 },
 };
 
 export class RateLimitError extends Error {
