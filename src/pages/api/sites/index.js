@@ -1,6 +1,10 @@
 import { getDb } from '@/lib/db';
 import { withAuth } from '@/lib/withAuth';
 import { normalizeSiteKind } from '@/lib/site-kinds';
+import { autoLinkProducts } from '@/lib/auto-link';
+import { scheduleBackgroundTask } from '@/lib/background-task';
+import { syncSite as syncGscSite } from '@/lib/gsc-sync';
+import { syncGa4Site } from '@/lib/ga4-sync';
 
 export default withAuth(async function handler(req, res) {
   try {
@@ -73,6 +77,17 @@ export default withAuth(async function handler(req, res) {
           .run(req.user.userId, cleanDomain, name, kind);
 
         const site = await db.prepare('SELECT * FROM sites WHERE id = ?').get(result.lastInsertRowid);
+
+        // Link Search Console, Analytics, Bing and store listings that match,
+        // then start the first sync for what was linked.
+        const userId = req.user.userId;
+        scheduleBackgroundTask(async () => {
+          const linked = await autoLinkProducts(db, userId);
+          for (const l of linked.linked.filter((x) => x.site_id === site.id)) {
+            if (l.source === 'gsc') await syncGscSite(site.id, { backfill: true });
+            if (l.source === 'ga4') await syncGa4Site(site.id, { backfill: true });
+          }
+        });
 
         return res.status(201).json({ site });
       } catch (err) {

@@ -72,3 +72,41 @@ describe('connections overview', () => {
     expect(ga4DisplayName(DISTRACT, { [DISTRACT]: 'Distract' })).toBe('Chrome Web Store · Distract');
   });
 });
+
+const { matchGscProperty, matchGa4Property } = await import('@/lib/auto-link');
+
+describe('auto-linking new products', () => {
+  const gsc = ['sc-domain:widgetsflow.com', 'sc-domain:getclaimbite.com', 'https://blog.example.com/', 'https://example.com/'];
+
+  it('finds the Search Console property for a domain', () => {
+    expect(matchGscProperty(gsc, 'getclaimbite.com')).toBe('sc-domain:getclaimbite.com');
+    expect(matchGscProperty(gsc, 'www.widgetsflow.com')).toBe('sc-domain:widgetsflow.com');
+    expect(matchGscProperty(gsc, 'example.com')).toBe('https://example.com/');
+    expect(matchGscProperty(gsc, 'storecleared.com')).toBeNull();
+    expect(matchGscProperty(gsc, 'id6833135509')).toBeNull();
+  });
+
+  it('finds the Analytics property by name, domain, or Chrome extension ID, only when one matches', () => {
+    const props = [
+      { id: '1', name: 'Claimbite' },
+      { id: '2', name: 'widgetsflow.com' },
+      { id: '3', name: DISTRACT },
+      { id: '4', name: 'StoreCleared' },
+      { id: '5', name: 'storecleared' },
+    ];
+    expect(matchGa4Property(props, { name: 'Claimbite', domain: 'getclaimbite.com' })?.id).toBe('1');
+    expect(matchGa4Property(props, { name: 'Widgetsflow', domain: 'widgetsflow.com' })?.id).toBe('2');
+    expect(matchGa4Property(props, { name: 'Distract', kind: 'extension', domain: 'x' }, [DISTRACT])?.id).toBe('3');
+    // Two candidates: leave it for a person to pick.
+    expect(matchGa4Property(props, { name: 'StoreCleared', domain: 'storecleared.com' })).toBeNull();
+    expect(matchGa4Property(props, { name: 'Nothing', domain: 'nothing.io' })).toBeNull();
+  });
+});
+
+describe('auto-link name matching', () => {
+  it('ignores get/try/use prefixes and app suffixes in domains', () => {
+    const props = [{ id: '1', name: 'Claimbite' }, { id: '2', name: 'SnapDown' }];
+    expect(matchGa4Property(props, { name: 'getclaimbite.com', domain: 'getclaimbite.com' })?.id).toBe('1');
+    expect(matchGa4Property(props, { name: 'snapdownapp.com', domain: 'snapdownapp.com' })?.id).toBe('2');
+  });
+});
