@@ -7,6 +7,7 @@ import ApiLimits from '@/components/settings/ApiLimits';
 import AppStoreIntegration from '@/components/settings/AppStoreIntegration';
 import GooglePlayIntegration from '@/components/settings/GooglePlayIntegration';
 import GrowthIntegration from '@/components/settings/GrowthIntegration';
+import ConnectionsOverview from '@/components/settings/ConnectionsOverview';
 import { useAuth } from '@/contexts/AuthContext';
 import { pageTitle } from '@/lib/brand';
 import SettingsSection, { Notice } from '@/components/settings/SettingsSection';
@@ -16,7 +17,7 @@ export default function Settings() {
   const [tab, setTab] = useState(() => {
     if (typeof window === 'undefined') return 'integrations';
     const t = new URLSearchParams(window.location.search).get('tab');
-    return t === 'profile' || t === 'backups' ? t : 'integrations';
+    return t === 'profile' || t === 'backups' || t === 'connections' ? t : 'integrations';
   });
   const [name, setName] = useState(user?.name || '');
   useEffect(() => {
@@ -46,6 +47,7 @@ export default function Settings() {
         <nav className="sp-tabbar" aria-label="Settings sections">
           {[
             ['integrations', 'Integrations'],
+            ['connections', 'Connections'],
             ['profile', 'Profile'],
             ['backups', 'Backups'],
           ].map(([key, label]) => (
@@ -91,6 +93,7 @@ export default function Settings() {
             <ApiLimits />
           </>
         )}
+        {tab === 'connections' && <ConnectionsOverview />}
         {tab === 'backups' && <BackupSettings />}
       </DashboardLayout>
     </>

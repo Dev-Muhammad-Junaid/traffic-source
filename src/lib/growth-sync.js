@@ -13,6 +13,7 @@ import { classifyUpdate, defaultBrandTerms, parseTerms, parseCompetitors } from 
 import { runSiteChecks, siteOrigin } from './growth-checks';
 import { refreshIndexUrls, inspectBatch } from './growth-index';
 import { fetchBingBacklinks, storeBacklinks, fetchAhrefsDr, fetchOpenPageRank, checkListing, domainOf } from './growth-links';
+import { autoLinkProducts } from './auto-link';
 import { getGrowthKeys, connectedEngines, askEngine, analyzeAnswer, identifiersFor, ENGINES, RERUN_DAYS } from './ai-visibility';
 
 export const WEEKLY_HOURS = 6 * 24;
@@ -287,6 +288,18 @@ export async function syncGrowth({ budgetMs = 12 * 60 * 1000, userId = null, max
     summary.updates = await syncSearchUpdates(db);
   } catch (err) {
     summary.errors.push(`Google updates: ${err.message}`);
+  }
+
+  // Pick up properties created since a product was added (a new Search
+  // Console domain, a Bing import, a Chrome Web Store property).
+  const users = await db.prepare(`SELECT DISTINCT user_id FROM sites ${userId ? 'WHERE user_id = ?' : ''}`).all(...(userId ? [userId] : []));
+  for (const u of users) {
+    try {
+      const r = await autoLinkProducts(db, u.user_id);
+      summary.auto_linked = (summary.auto_linked || []).concat(r.linked);
+    } catch (err) {
+      summary.errors.push(`Auto-link: ${err.message}`);
+    }
   }
 
   const keys = await getGrowthKeys();
