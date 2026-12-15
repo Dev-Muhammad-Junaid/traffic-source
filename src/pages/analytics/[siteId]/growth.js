@@ -200,11 +200,11 @@ function Overview({ data, go }) {
           note={ai.summary.answers ? `Cited in ${ai.summary.citation_rate}% · ${ai.summary.answers} answers` : 'Add prompts in AI answers'}
         />
         {idx?.total ? <Stat label="Pages indexed" value={`${num(idx.indexed)} / ${num(idx.inspected)}`} note={`${num(idx.total)} known URLs`} /> : null}
-        {auth && (auth.domain_rating != null || auth.page_rank != null) ? (
+        {auth && auth.domain_rating != null ? (
           <Stat
-            label={auth.domain_rating != null ? 'Domain Rating by Ahrefs' : 'Open PageRank'}
-            value={auth.domain_rating != null ? num(auth.domain_rating) : auth.page_rank}
-            note={links.bing.referring_domains ? `${num(links.bing.referring_domains)} referring domains (Bing)` : auth.opr_referring_domains != null ? `${num(auth.opr_referring_domains)} referring domains` : null}
+            label="Domain Rating by Ahrefs"
+            value={num(auth.domain_rating)}
+            note={links.bing.referring_domains ? `${num(links.bing.referring_domains)} referring domains (Bing)` : null}
           />
         ) : links.bing.referring_domains ? (
           <Stat label="Referring domains (Bing)" value={num(links.bing.referring_domains)} note={`${num(links.bing.backlinks)} links`} />
@@ -249,7 +249,6 @@ function Sources({ data, go }) {
     isWeb && { key: 'bing', name: 'Bing Webmaster', on: src.bing, gives: 'Backlinks and referring domains (free)', href: `/analytics/${data.site.id}/bing` },
     isWeb && { key: 'psi', name: 'PageSpeed Insights key', on: src.pagespeed, gives: 'Speed and Core Web Vitals', href: '/settings?tab=integrations#growth' },
     { key: 'ahrefs', name: 'Ahrefs free API key', on: src.ahrefs, gives: 'Domain Rating', href: '/settings?tab=integrations#growth' },
-    { key: 'opr', name: 'Open PageRank key', on: src.openpagerank, gives: 'Authority score and referring domains', href: '/settings?tab=integrations#growth' },
     { key: 'ai', name: 'AI engines', on: src.engines.length > 0, gives: src.engines.length ? src.engines.join(', ') : 'ChatGPT, Perplexity, Gemini, Claude answers', href: '/settings?tab=integrations#growth' },
   ].filter(Boolean);
   return (
@@ -759,11 +758,10 @@ function LinksView({ data, siteId, act }) {
         >
           <div className="sp-stats" style={{ marginBottom: 18 }}>
             <Stat label="Domain Rating by Ahrefs" value={auth?.domain_rating ?? '—'} note={auth?.domain_rating_prev != null ? `Was ${auth.domain_rating_prev} a month ago` : data.sources.ahrefs ? null : 'Add a free Ahrefs API key'} />
-            <Stat label="Open PageRank (0–10)" value={auth?.page_rank ?? '—'} note={auth?.opr_referring_domains != null ? `${num(auth.opr_referring_domains)} referring domains (Common Crawl)` : data.sources.openpagerank ? null : 'Add a free Open PageRank key'} />
             <Stat label="Referring domains (Bing)" value={data.sources.bing ? num(l.bing.referring_domains) : '—'} note={data.sources.bing ? `${num(l.bing.backlinks)} links · ${l.bing.deep_link_pct ?? '—'}% to inner pages` : 'Link Bing Webmaster'} />
           </div>
           <p className="sp-meta sp-muted" style={{ margin: '0 0 18px' }}>
-            Domain Rating and PageRank are third-party estimates; Google does not use them. They are useful as a trend and to compare sites. Links from relevant sites
+            Domain Rating is a third-party estimate; Google does not use it. It is useful as a trend and to compare sites. Links from relevant sites
             that send real visitors (below) matter more than the score.
           </p>
           <div className="sp-growth-grid" style={{ borderTop: 0, background: 'transparent', gap: 24 }}>

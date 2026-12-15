@@ -1,8 +1,7 @@
 /**
  * Links and authority: backlinks from Bing Webmaster (free, the only search
  * engine that shares its link graph through an API), Domain Rating from
- * Ahrefs' free endpoint, Open PageRank's 0–10 score and referring-domain
- * count, and checks of the listing pages you keep (directories, review sites,
+ * Ahrefs' free endpoint, and checks of the listing pages you keep (directories, review sites,
  * launch sites) for a live link back.
  */
 import { bingGet } from './bing';
@@ -103,23 +102,6 @@ export async function fetchAhrefsDr(domain, key) {
   if (!res.ok) throw new Error(body?.error || body?.message || `Ahrefs answered ${res.status}`);
   const dr = body?.domain_rating?.domain_rating;
   return dr == null ? null : Number(dr);
-}
-
-/** Open PageRank (Keywords Everywhere): a 0–10 score and referring domains, from Common Crawl's link graph. */
-export async function fetchOpenPageRank(domains, key) {
-  const res = await fetchWithLimits(
-    'openpagerank',
-    'https://openpagerank.keywordseverywhere.com/v1/domains/bulk',
-    { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ domains: domains.slice(0, 100) }) },
-    { retries: 1, timeoutMs: 20000 }
-  );
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error || body?.message || `Open PageRank answered ${res.status}`);
-  const out = {};
-  for (const r of body.results || []) {
-    out[String(r.domain || '').toLowerCase()] = { page_rank: r.open_page_rank ?? null, referring_domains: r.referring_domains ?? null, rank: r.rank ?? null };
-  }
-  return out;
 }
 
 // ───── listings ─────

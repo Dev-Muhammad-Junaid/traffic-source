@@ -58,7 +58,7 @@ export const MAX_PROMPTS = 25;
 
 // ───── keys ─────
 
-const OTHER_KEYS = ['growth_pagespeed_key', 'growth_openpagerank_key', 'growth_ahrefs_key'];
+const OTHER_KEYS = ['growth_pagespeed_key', 'growth_ahrefs_key'];
 
 export async function getGrowthKeys() {
   const db = await getDb();
