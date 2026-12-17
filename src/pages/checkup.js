@@ -16,7 +16,7 @@ const signedPct = (n) => (n == null ? '—' : `${n > 0 ? '+' : ''}${n}%`);
 
 const STAGE = { rolling: 'Rolling out', settling: 'Settling', ready: 'Ready to review' };
 const VERDICT = { hit: ['bad', 'Lost traffic'], gain: ['good', 'Gained'], mixed: ['warn', 'Mixed'], steady: ['info', 'No change'] };
-const SECTION = { search: 'Search', index: 'Index', checks: 'Site checks', ai: 'AI answers', links: 'Links', jobs: 'Background job', sources: 'Data source', growth: 'Growth' };
+const SECTION = { aso: 'App Store', search: 'Search', index: 'Index', checks: 'Site checks', ai: 'AI answers', links: 'Links', jobs: 'Background job', sources: 'Data source', growth: 'Growth' };
 
 async function send(body) {
   const res = await fetch('/api/checkup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

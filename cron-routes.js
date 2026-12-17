@@ -18,7 +18,8 @@ export const CRON_ROUTES = {
 	"45 5 * * *": ["/api/cron/ga4-sync", "/api/cron/growth-sync"],
 	// App Store and Google Play. Apple's daily sales report is ready by ~8am
 	// Pacific (16:00 UTC); Play Console files land a few days late anyway.
-	"30 17 * * *": ["/api/cron/apps-sync"],
+	// Then ASO: App Store keyword ranks and listings.
+	"30 17 * * *": ["/api/cron/apps-sync", "/api/cron/aso-sync"],
 };
 
 /** The routes for a schedule. Cloudflare sometimes hands the cron back in a
