@@ -139,6 +139,9 @@ function Nav({ siteId, sites }) {
         <Link className="sp-nav-link" href="/sites" aria-current={path === '/sites' ? 'page' : undefined}>
           Portfolio
         </Link>
+        <Link className="sp-nav-link" href="/checkup" aria-current={path === '/checkup' ? 'page' : undefined}>
+          Checkup
+        </Link>
         {sites.length > 0 && (
           <label className="sp-switcher">
             <span className="visually-hidden">Product</span>
