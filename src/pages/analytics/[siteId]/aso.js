@@ -319,8 +319,9 @@ function AddKeywords({ siteId, act, busy, count, max }) {
 // ───── listing ─────
 
 function ListingSection({ data, siteId, act, busy }) {
-  const [locale, setLocale] = useState(data.primary_locale);
-  const l = data.listing.find((x) => x.locale === locale) || data.listing[0];
+  // The listing may be read after the page opened, so fall back to the main locale each render.
+  const [locale, setLocale] = useState(null);
+  const l = data.listing.find((x) => x.locale === (locale || data.primary_locale)) || data.listing[0];
   const a = data.analysis;
   return (
     <Section
