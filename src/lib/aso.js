@@ -141,6 +141,29 @@ export async function searchStore(term, country, platform = 'iphone') {
   return results;
 }
 
+// Apple storefront ids for the autocomplete endpoint (X-Apple-Store-Front).
+export const STOREFRONTS = { us: 143441, gb: 143444, ca: 143455, au: 143460, in: 143467, ae: 143481, sa: 143479, de: 143443, fr: 143442, sg: 143464, ie: 143449, nz: 143461, dk: 143458, nl: 143452, es: 143454, it: 143450, jp: 143462, br: 143503, mx: 143468, pk: 143477 };
+
+/** Search suggestions the App Store shows while typing, roughly by popularity. Unofficial but free. */
+export function parseHints(xml) {
+  return [...String(xml || '').matchAll(/<key>term<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) =>
+    m[1].replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').trim()
+  ).filter(Boolean);
+}
+
+export async function suggestTerms(term, country = 'us') {
+  const front = STOREFRONTS[country];
+  if (!front) throw new Error(`Suggestions are not set up for ${country.toUpperCase()} yet`);
+  const res = await fetchWithLimits(
+    'app_search',
+    `https://search.itunes.apple.com/WebObjects/MZSearchHints.woa/wa/hints?clientApplication=Software&term=${encodeURIComponent(term)}`,
+    { headers: { 'User-Agent': 'AppStore/3.0 iOS/18.0', 'X-Apple-Store-Front': `${front}-1,29` } },
+    { retries: 1, timeoutMs: 15000 }
+  );
+  if (!res.ok) throw new Error(`App Store suggestions answered ${res.status}`);
+  return parseHints(await res.text());
+}
+
 const compactTop = (results) => results.filter((r) => !r.ad).slice(0, 12).map(({ id, name, subtitle, rating, rating_count }) => ({ id, name, subtitle, rating, rating_count }));
 
 async function storeWebRank(db, keywordId, country, date, rank, results) {

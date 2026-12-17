@@ -206,3 +206,11 @@ describe('ASO API', () => {
     }
   });
 });
+
+describe('App Store autocomplete', () => {
+  it('reads suggested terms from the hints plist', () => {
+    const xml = '<plist><dict><key>hints</key><array><dict><key>term</key><string>trackpad for mac</string></dict><dict><key>term</key><string>peekdeck: remote &amp; trackpad</string></dict></array></dict></plist>';
+    expect(aso.parseHints(xml)).toEqual(['trackpad for mac', 'peekdeck: remote & trackpad']);
+    expect(aso.parseHints('')).toEqual([]);
+  });
+});

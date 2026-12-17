@@ -130,7 +130,7 @@ function Aso({ data, siteId, act, busy, setNote, setError, load }) {
       <AddKeywords siteId={siteId} act={act} busy={busy} count={data.keywords.length} max={data.max_keywords} />
       <ListingSection data={data} siteId={siteId} act={act} busy={busy} />
       <IdeasSection data={data} siteId={siteId} act={act} />
-      <Explore data={data} siteId={siteId} />
+      <Explore data={data} siteId={siteId} act={act} />
       <Countries data={data} siteId={siteId} act={act} busy={busy} />
       <Section title="Apple Ads" kicker="Later">
         <p className="sp-muted" style={{ margin: 0 }}>
@@ -319,8 +319,9 @@ function AddKeywords({ siteId, act, busy, count, max }) {
 // ───── listing ─────
 
 function ListingSection({ data, siteId, act, busy }) {
-  const [locale, setLocale] = useState(data.primary_locale);
-  const l = data.listing.find((x) => x.locale === locale) || data.listing[0];
+  // The listing may be read after the page opened, so fall back to the main locale each render.
+  const [locale, setLocale] = useState(null);
+  const l = data.listing.find((x) => x.locale === (locale || data.primary_locale)) || data.listing[0];
   const a = data.analysis;
   return (
     <Section
@@ -418,7 +419,7 @@ function IdeasSection({ data, siteId, act }) {
   );
 }
 
-function Explore({ data, siteId }) {
+function Explore({ data, siteId, act }) {
   const [keyword, setKeyword] = useState('');
   const [country, setCountry] = useState(data.countries[0]);
   const [result, setResult] = useState(null);
@@ -426,7 +427,7 @@ function Explore({ data, siteId }) {
   const [loading, setLoading] = useState(false);
   const countries = useMemo(() => data.countries, [data.countries]);
   return (
-    <Section kicker="Research" title="Look up any search" aside="The live top 12 for a search in any storefront, without tracking it. Good for checking a word before you put it in the title.">
+    <Section kicker="Research" title="Look up any search" aside="The live top 12 for a search in any storefront, and what people type after it in the App Store search box. A term that shows up as a suggestion gets real searches.">
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -452,6 +453,18 @@ function Explore({ data, siteId }) {
       {result && (
         <>
           <p style={{ margin: '12px 0 0' }}>{result.rank ? <>You rank <b>#{result.rank}</b> for "{result.keyword}" in {result.country.toUpperCase()}.</> : <>You're not in the top 12 for "{result.keyword}" in {result.country.toUpperCase()}.</>}</p>
+          {result.suggestions?.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <h3 className="sp-meta" style={{ margin: '0 0 8px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>What people type (App Store autocomplete, most popular first)</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {result.suggestions.map((t) => (
+                  <button key={t} type="button" className="sp-chip" title="Track this keyword" onClick={() => act('add', () => post(siteId, { action: 'add', keywords: t }), `Tracking "${t}".`)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <TopList title="Top 12" results={result.results} appId={data.target.app_id} />
         </>
       )}

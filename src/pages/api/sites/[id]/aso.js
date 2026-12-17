@@ -8,6 +8,7 @@ import {
   parseCountries,
   getAsoSettings,
   searchStore,
+  suggestTerms,
   rankIn,
   checkRanks,
   refreshListing,
@@ -21,7 +22,8 @@ import {
  *  - add { keywords }            track keywords (comma or line separated)
  *  - remove { keyword_id }       stop tracking one
  *  - countries { countries }     up to 10 two-letter storefront codes, first = main
- *  - explore { keyword, country } the live top 12 for any search, not stored
+ *  - explore { keyword, country } the live top 12 for any search, not stored,
+ *    with the App Store's autocomplete suggestions for it
  *  - check                       read ranks now in the main country
  *  - listing                     re-read title, subtitle and keyword field
  *  - deep { country, ranks: [{ keyword_id, rank, total }] }  deeper ranks read in the browser
@@ -63,7 +65,9 @@ export default withAuth(async function handler(req, res) {
         const country = parseCountries([body.country || settings.countries[0]])[0];
         if (!keyword || !country) return res.status(400).json({ error: 'Give a search term and a country.' });
         const results = await searchStore(keyword, country, target.platform);
-        return res.status(200).json({ ok: true, keyword, country, rank: rankIn(results, target.app_id), results: results.filter((r) => !r.ad) });
+        // Suggestions are a bonus: a failure there shouldn't lose the results.
+        const suggestions = await suggestTerms(keyword, country).catch(() => []);
+        return res.status(200).json({ ok: true, keyword, country, rank: rankIn(results, target.app_id), results: results.filter((r) => !r.ad), suggestions });
       }
       case 'check': {
         const r = await checkRanks(db, site, target, { countries: [settings.countries[0]], deadline: Date.now() + 50000 });
