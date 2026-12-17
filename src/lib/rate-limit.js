@@ -30,6 +30,8 @@ export const PROVIDERS = {
   app_store: { label: 'App Store Connect', dailyCap: 1500, cooldownMs: 60 * 60 * 1000 },
   // Public App Store pages, for ratings and icons: one read per app a day.
   itunes: { label: 'App Store ratings', dailyCap: 300, cooldownMs: 15 * 60 * 1000 },
+  // App Store web search pages, for ASO keyword ranks (top 12 per keyword and country).
+  app_search: { label: 'App Store search', dailyCap: 600, cooldownMs: 30 * 60 * 1000 },
   // Play Console reports (Cloud Storage), reviews (200 GETs/hour) and vitals.
   google_play: { label: 'Google Play', dailyCap: 1000, cooldownMs: 60 * 60 * 1000 },
   // Stripe: 100 read requests/second in live mode; a sync makes a few per product.

@@ -16,6 +16,7 @@
 import { growthReport } from './growth-report';
 import { connectionsOverview } from './connections';
 import { getGrowthKeys, connectedEngines } from './ai-visibility';
+import { asoReport } from './aso';
 
 export const FOLLOW_UP_DAYS = 17; // the 14-day "after" window plus about 3 days of Search Console lag
 export const SNAPSHOT_HOURS = 6;
@@ -163,6 +164,14 @@ export function buildAttention({ reports, connections, updateTitles = [], now = 
       add(site, d.section, d.text, `${base}?view=${view}`);
     }
     if (report.settings.last_error) add(site, 'links', `Last links run: ${report.settings.last_error}`, `${base}?view=links`);
+    const aso = reports.find((r) => r.site.id === site.id)?.aso;
+    if (aso?.target) {
+      const href = `/analytics/${site.id}/aso`;
+      for (const al of aso.alerts || []) add(site, 'aso', al.text, href);
+      const fixes = (aso.analysis?.issues || []).filter((i) => ['spaces', 'repeat', 'twice', 'empty'].includes(i.kind));
+      if (fixes.length) add(site, 'aso', `App Store listing: ${fixes.length} thing${fixes.length === 1 ? '' : 's'} to fix in the keyword field (${fixes.map((f) => f.kind === 'repeat' ? 'words repeated from the title' : f.kind === 'twice' ? 'repeated words' : f.kind === 'spaces' ? 'spaces after commas' : 'empty').join(', ')}).`, href);
+      if (aso.listing_error) add(site, 'aso', `App Store listing could not be read: ${aso.listing_error}`, href);
+    }
     if (site.kind === 'website') {
       const jobs = [
         ['checks_at', 'Site checks', 'site'],
@@ -220,6 +229,9 @@ export function buildSetup({ reports, connections }) {
       const prompts = (report.ai?.prompts || []).filter((p) => p.active).length;
       if (prompts < MIN_PROMPTS)
         items.push({ key: `setup:${site.id}:prompts`, label: `Add buyer prompts (${prompts} of ${MIN_PROMPTS})`, detail: 'Questions a buyer would ask an AI assistant.', href: `${base}?view=ai` });
+      const aso = reports.find((r) => r.site.id === site.id)?.aso;
+      if (aso?.target && (aso.summary?.tracked || 0) < 5)
+        items.push({ key: `setup:${site.id}:aso`, label: `Track App Store keywords (${aso.summary?.tracked || 0} of 10–20)`, detail: 'Search terms to rank for in the App Store.', href: `/analytics/${site.id}/aso` });
       const listings = report.links?.listings || [];
       const live = listings.filter((l) => l.status === 'live').length;
       const need = MIN_LISTINGS[kind] || 2;
@@ -304,7 +316,9 @@ export async function buildCheckup(db, userId, { now = new Date() } = {}) {
   for (const site of sites) {
     const s = { ...site, kind: site.kind || 'website' };
     try {
-      reports.push({ site: s, report: await growthReport(db, s) });
+      const entry = { site: s, report: await growthReport(db, s) };
+      if (s.kind === 'ios_app' || s.kind === 'extension') entry.aso = await asoReport(db, s).catch(() => null);
+      reports.push(entry);
     } catch (err) {
       reports.push({ site: s, report: null, error: String(err?.message || err).slice(0, 160) });
     }
