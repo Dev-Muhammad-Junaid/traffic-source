@@ -969,6 +969,28 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_listings_site ON listings(site_id);
     `);
   },
+  // Migration 27: Checkup page (mirrors d1/migrations/0017_checkup.sql).
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS checkup_snapshots (
+        user_id INTEGER PRIMARY KEY,
+        data TEXT NOT NULL,
+        built_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS checkup_reviews (
+        user_id INTEGER NOT NULL,
+        item_key TEXT NOT NULL,
+        status TEXT NOT NULL,
+        note TEXT,
+        snooze_until TEXT,
+        reviewed_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, item_key),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      );
+    `);
+  },
 ];
 
 export function runMigrations(db) {
