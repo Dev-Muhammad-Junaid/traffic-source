@@ -16,7 +16,7 @@ Store rules this log is held to: Chrome Web Store name ≤ 75 characters, summar
 
 Why: App Store search ranks text in the name first, then the subtitle, then the keyword field, within one locale. Neither Mac listing had its main search terms ("shorts blocker", "reels blocker", "account switcher") in the name or subtitle ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each), [§1](research-app-store.md#1-ranking-factors-20252026-with-evidence)). Requested by the owner on 2026-12-18.
 
-How each field changes: name, subtitle and keywords change only when a new version is submitted and passes review. Promotional text can change any time and is unchanged here. Both builds have the same code as the live versions.
+How each field changes: name, subtitle and keywords change only when a new version is submitted and passes review. Promotional text can change any time and is unchanged here. Both builds have the same code as the live versions. Both versions are set to **manual release**, as before: after approval they go live only when released (`asc versions release` or the Release button in App Store Connect). Use the release date as the live date.
 
 Kept out of Safari: the new Chrome Web Store names list other companies' sites. Each Xcode project now writes its own manifest `name` and `description` into the Safari extension (a "Safari manifest" build phase), so Safari Settings still shows "Distract" and "Smart Profiles Switcher" with the current descriptions. That keeps third-party marks out of what App Review sees (guideline 2.3.7). The App Store name below is store metadata and separate from that.
 
@@ -42,7 +42,7 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 | Why | "Block Shorts" and "Reels" in the most heavily weighted field; "shorts blocker", "reels blocker" and "youtube shorts blocker" show in autocomplete ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 1.3.0 (4) → 1.3.1 (5) |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 | Watch | shorts blocker, youtube shorts blocker, block youtube shorts, remove youtube shorts, reels blocker, feed blocker, distraction blocker, block distractions, hide youtube recommendations, social media blocker |
 
 ### Distract · Mac App Store · Subtitle
@@ -55,19 +55,19 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 | Why | Moves "feed" and "blocker" here from the old name and adds "distraction" ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 1.3.1 (5) |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 
 ### Distract · Mac App Store · Keywords
 
 | | |
 |---|---|
 | Field | Keywords (100) |
-| Old | `focus,productivity,distraction,hide,minimal,attention,detox,social,clean,declutter,calm,quiet` (last recorded in the repo, 1.2.0) |
+| Old | `focus,productivity,distraction,hide,minimal,attention,detox,social,clean,declutter,calm,quiet` (live 1.3.0, read from App Store Connect) |
 | New | `hide,recommendations,focus,social,media,scroll,safari,extension,detox,attention,declutter,stories` (97) |
 | Why | No repeats of name or subtitle words; "productivity" is the category and already indexed. The researched list's platform names (youtube, instagram, facebook, tiktok) were left out by the owner's choice on 2026-12-18, to avoid a guideline 2.3.7 (trademark) rejection ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 1.3.1 (5) |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 
 ### Smart Profiles · Mac App Store · Name
 
@@ -80,7 +80,7 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 | Why | "multiple accounts" shows in autocomplete; "switcher" moves to the subtitle ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 0.3.7 (11) → 0.3.8 (12) |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 | Watch | account switcher, multiple accounts, profile switcher, switch accounts, multi account, multiple gmail accounts, safari profiles, multi login, session switcher, container tabs |
 
 ### Smart Profiles · Mac App Store · Subtitle
@@ -93,19 +93,19 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 | Why | Exact phrase "account switcher" in the second-weighted field (the research's alternative subtitle, chosen over "Switch Logins & Sessions Fast") ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 0.3.8 (12) |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 
 ### Smart Profiles · Mac App Store · Keywords
 
 | | |
 |---|---|
 | Field | Keywords (100) |
-| Old | `account,accounts,switch,multiple,login,signin,work,personal,shortcut,keyboard,workspace,overlay` (last recorded in the repo, 0.3.7) |
+| Old | `account,accounts,switch,multiple,login,signin,work,personal,shortcut,keyboard,workspace,overlay` (live 0.3.7, read from App Store Connect) |
 | New | `multiple,cookie,container,tab,work,personal,extension,identity,sign,in,login,session,switch,shortcut` (100) |
 | Why | The research list had "switcher" and "safari", which repeat the chosen subtitle, so they are left out. Gmail and google were left out by the owner's choice on 2026-12-18, to avoid a guideline 2.3.7 (trademark) rejection ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 0.3.8 (12) |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (submitted 13:41 UTC) · live – (manual release) |
 
 ---
 
