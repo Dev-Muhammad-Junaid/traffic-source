@@ -3,6 +3,8 @@
 Written 18 Dec 2026 from three research passes (full reports, with sources and dates, next to this file):
 [websites](research-websites.md) · [browser extensions](research-extensions.md) · [App Store](research-app-store.md).
 
+Every listing change (names, summaries, descriptions, keywords) is logged with its date and status in [CHANGELOG.md](CHANGELOG.md), so a rank move can be traced to the change that caused it.
+
 How to read it: each product lists **what's already done** in the dashboard, **what you need to do** (store listings, accounts and site code the dashboard can't change), and **what to watch** in the dashboard afterwards. Effort is S / M / L; the order inside each list is the order to do things in.
 
 ---
