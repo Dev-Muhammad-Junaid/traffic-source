@@ -113,7 +113,7 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 
 Why: Chrome Web Store search ranks mainly on the words in the extension name. An 86-user extension holds #1 for "google account switcher" on title match alone, and both listings used bare brand names ([research-extensions.md §0](research-extensions.md#0-where-the-two-products-stand-today-observed-2026-12-18), [§1b](research-extensions.md#1b-factors-seen-in-practice-not-confirmed-by-google), [§5](research-extensions.md#5-rewrite-proposals-chrome-web-store)). Approved by the owner on 2026-12-18.
 
-How each field changes: in the Chrome Web Store the **name** and the **summary** both come from the uploaded package (`manifest.json` `name` and `description`), so both go live only after a new version passes review. The **description** is edited on the dashboard's Store listing tab and is published with the same submission.
+How each field changes: in the Chrome Web Store the **name** and the **summary** both come from the uploaded package (`manifest.json` `name` and `description`), so both go live only after a new version passes review. The **description** is edited on the dashboard's Store listing tab and is published with the same submission. Both items were submitted on 2026-12-18 with "publish automatically after it has passed review" on, so the live date is the day the listing changes; check the public listing title.
 
 ### Baseline before the change (CWS search, logged out, US English, first page, 2026-12-18)
 
@@ -139,7 +139,7 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Title match decides the search bracket; this puts the exact phrase "Hide YouTube Shorts" plus Reels, Feeds and all four sites in the title, brand first ([§5a](research-extensions.md#5a-distract)) |
 | Version | 1.3.0 → 1.3.1 |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 | Watch | hide youtube shorts, youtube shorts blocker, hide reels, instagram reels blocker, feed blocker, distract |
 
 ### Distract · Chrome Web Store · Summary
@@ -152,7 +152,7 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | The summary shows on search cards and is the Google snippet; the old one used none of the searched terms ([§5a](research-extensions.md#5a-distract), [§7 R2](research-extensions.md#7-all-recommendations)) |
 | Version | 1.3.1 (same upload as the name) |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 
 ### Distract · Chrome Web Store · Description
 
@@ -165,7 +165,7 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Natural use of blocker, remove, Reels and Stories terms in the overview ([§5a](research-extensions.md#5a-distract), [§7 R3](research-extensions.md#7-all-recommendations)) |
 | Version | Published with 1.3.1 |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 · saved in dashboard – · in review – · live – |
+| Status | prepared 2026-12-18 · saved in dashboard 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 
 ### Smart Profiles · Chrome Web Store · Name
 
@@ -178,7 +178,7 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Adds "Account Switcher" (top results have 86 to 2K users) and each platform name; dropping "Switcher" from the brand avoids repeating it ([§5b](research-extensions.md#5b-smart-profiles-switcher)) |
 | Version | 0.3.7 → 0.3.8 |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 | Watch | google account switcher, account switcher, switch google accounts, gmail account switcher, instagram account switcher (defend #1), linkedin page switcher (defend #5) |
 
 ### Smart Profiles · Chrome Web Store · Summary
@@ -191,7 +191,7 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Uses the full 132 characters on search cards and the Google snippet, adds "same tab" and "signing out" ([§5b](research-extensions.md#5b-smart-profiles-switcher), [§7 R2](research-extensions.md#7-all-recommendations)) |
 | Version | 0.3.8 (same upload as the name) |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
+| Status | prepared 2026-12-18 · uploaded 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 
 ### Smart Profiles · Chrome Web Store · Description
 
@@ -204,6 +204,6 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Lead with the "You need access" Google Drive problem and the account-switcher terms ([§5b](research-extensions.md#5b-smart-profiles-switcher), [§7 R3](research-extensions.md#7-all-recommendations)) |
 | Version | Published with 0.3.8 |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 · saved in dashboard – · in review – · live – |
+| Status | prepared 2026-12-18 · saved in dashboard 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
 
 The Safari builds keep their own extension names; see the Mac App Store entry above.
