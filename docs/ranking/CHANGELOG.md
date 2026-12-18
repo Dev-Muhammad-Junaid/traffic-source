@@ -12,6 +12,27 @@ Store rules this log is held to: Chrome Web Store name ≤ 75 characters, summar
 
 ---
 
+## 2026-12-18 · Smart Profiles 0.3.8 rejected by the Chrome Web Store, fixed and resubmitted
+
+The 0.3.8 submission was **rejected at 7:32 PM PKT** (14:32 UTC), Chrome Web Store reference **Yellow Argon**: "Spam and Placement in the Store: excessive keywords in the item's description". The phrase it quoted was the site list in the new opening line: "Gmail, Google Drive and Docs, YouTube, LinkedIn (personal profile and company Pages), X (Twitter), Instagram and Facebook Pages". The name and summary were not flagged. The same day the opening was rewritten without the list, saved in the dashboard, and 0.3.8 resubmitted with the same package. The 0.3.8 name and summary entries below are in review again as part of that resubmission.
+
+Lesson for future listings: a sentence that lists sites or products counts as keyword stuffing even when each name appears only once or twice. Name the supported sites once, in one plain list, as the approved 0.3.7 listing did ([research-extensions.md §1c](research-extensions.md#1c-exact-listing-rules-official)).
+
+### Smart Profiles · Chrome Web Store · Description (fix)
+
+| | |
+|---|---|
+| Product | Smart Profiles Switcher (CWS id `bbaaefjcbeebkkdidmcgnfkjllclmoba`) |
+| Field | Description, opening sentence (dashboard, Store listing tab) |
+| Old (rejected) | "Smart Profiles is a multi-account switcher for Gmail, Google Drive and Docs, YouTube, LinkedIn (personal profile and company Pages), X (Twitter), Instagram and Facebook Pages. It shows which signed-in account is active…" |
+| New | "Smart Profiles is a multi-account switcher for the sites where you keep more than one login. It shows which signed-in account is active…" (the rest of the description unchanged) |
+| Why | Rejection "Yellow Argon" for excessive keywords in the description |
+| Version | 0.3.8 (same package, resubmitted) |
+| Change | [switchit-extension#5](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/5) |
+| Status | rejected 2026-12-18 14:32 UTC · fixed and saved 2026-12-18 · **in review** 2026-12-18 (resubmitted) · live – (publishes automatically when approved) |
+
+---
+
 ## 2026-12-18 · Mac App Store search update (Distract 1.3.1, Smart Profiles 0.3.8, Safari)
 
 Why: App Store search ranks text in the name first, then the subtitle, then the keyword field, within one locale. Neither Mac listing had its main search terms ("shorts blocker", "reels blocker", "account switcher") in the name or subtitle ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each), [§1](research-app-store.md#1-ranking-factors-20252026-with-evidence)). Requested by the owner on 2026-12-18.
@@ -204,6 +225,6 @@ Users and ratings at that point: Distract 31 users, 5.0 (2 ratings); Smart Profi
 | Why | Lead with the "You need access" Google Drive problem and the account-switcher terms ([§5b](research-extensions.md#5b-smart-profiles-switcher), [§7 R3](research-extensions.md#7-all-recommendations)) |
 | Version | Published with 0.3.8 |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | prepared 2026-12-18 · saved in dashboard 2026-12-18 · **in review** 2026-12-18 (pending review) · live – (publishes automatically when approved) |
+| Status | prepared 2026-12-18 · saved in dashboard 2026-12-18 · in review 2026-12-18 · **rejected** 2026-12-18 (Yellow Argon); opening replaced, see the fix entry above |
 
 The Safari builds keep their own extension names; see the Mac App Store entry above.
