@@ -63,11 +63,11 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 |---|---|
 | Field | Keywords (100) |
 | Old | `focus,productivity,distraction,hide,minimal,attention,detox,social,clean,declutter,calm,quiet` (last recorded in the repo, 1.2.0) |
-| New | **Owner's choice, pending.** A (research, 97): `youtube,instagram,facebook,tiktok,hide,recommendations,focus,social,media,scroll,safari,extension`. B (no platform names, 97): `hide,recommendations,focus,social,media,scroll,safari,extension,detox,attention,declutter,stories` |
-| Why | No repeats of name or subtitle words; "productivity" is the category and already indexed. A matches how people search but carries a moderate 2.3.7 (trademark) risk ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
+| New | `hide,recommendations,focus,social,media,scroll,safari,extension,detox,attention,declutter,stories` (97) |
+| Why | No repeats of name or subtitle words; "productivity" is the category and already indexed. The researched list's platform names (youtube, instagram, facebook, tiktok) were left out by the owner's choice on 2026-12-18, to avoid a guideline 2.3.7 (trademark) rejection ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 1.3.1 (5) |
 | Change | [distract#9](https://github.com/Dev-Muhammad-Junaid/distract/pull/9) |
-| Status | **prepared** 2026-12-18 (option not chosen) · uploaded – · in review – · live – |
+| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
 
 ### Smart Profiles · Mac App Store · Name
 
@@ -101,11 +101,11 @@ The API order is only a rough proxy for App Store order. Both apps had no rating
 |---|---|
 | Field | Keywords (100) |
 | Old | `account,accounts,switch,multiple,login,signin,work,personal,shortcut,keyboard,workspace,overlay` (last recorded in the repo, 0.3.7) |
-| New | **Owner's choice, pending.** A (97): `multiple,gmail,google,cookie,container,tab,work,personal,extension,identity,sign,in,login,session`. B (no brand names, 100): `multiple,cookie,container,tab,work,personal,extension,identity,sign,in,login,session,switch,shortcut` |
-| Why | The research list had "switcher" and "safari", which repeat the chosen subtitle, so both options drop them. A keeps gmail and google (moderate 2.3.7 risk) ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
+| New | `multiple,cookie,container,tab,work,personal,extension,identity,sign,in,login,session,switch,shortcut` (100) |
+| Why | The research list had "switcher" and "safari", which repeat the chosen subtitle, so they are left out. Gmail and google were left out by the owner's choice on 2026-12-18, to avoid a guideline 2.3.7 (trademark) rejection ([research-app-store.md §5.3](research-app-store.md#53-mac-safari-extensions-10-keywords-each)) |
 | Version | 0.3.8 (12) |
 | Change | [switchit-extension#4](https://github.com/Dev-Muhammad-Junaid/switchit-extension/pull/4) |
-| Status | **prepared** 2026-12-18 (option not chosen) · uploaded – · in review – · live – |
+| Status | **prepared** 2026-12-18 · uploaded – · in review – · live – |
 
 ---
 
